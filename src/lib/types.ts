@@ -62,6 +62,15 @@ export interface ThreadSummary {
   hasAttachments: boolean
   /** Sender offers a one-click or mailto unsubscribe. */
   canUnsubscribe: boolean
+  /** Gmail's change number for the conversation: when it hasn't moved, nothing in it changed. */
+  historyId?: string
+}
+
+/** What the server sends for a conversation the browser already has, unchanged. */
+export interface UnchangedThread {
+  id: string
+  historyId: string
+  unchanged: true
 }
 
 export interface Thread extends ThreadSummary {

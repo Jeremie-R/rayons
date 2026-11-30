@@ -1458,3 +1458,18 @@ body.is-resizing iframe {
 .panel__end {
   margin-left: auto;
 }
+
+.toast__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: -8px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--toast-ink) 18%, transparent);
+  color: var(--toast-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}

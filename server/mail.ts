@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Attachment, Draft, Message, Person, ProjectFile, TagId, Thread, ThreadQuery, ThreadSummary } from '../src/lib/types.js'
+import type { Attachment, Draft, Message, Person, ProjectFile, TagId, Thread, ThreadQuery, ThreadSummary, UnchangedThread } from '../src/lib/types.js'
 import { GMAIL, inParallel, type Google } from './google.js'
 import { HttpError } from './http.js'
 import { isPublicHttps } from './net.js'
@@ -33,6 +33,7 @@ interface GMessage {
 }
 interface GThread {
   id: string
+  historyId?: string
   messages?: GMessage[]
 }
 interface GLabel {
@@ -190,7 +191,12 @@ function summarize(thread: GThread, tags: Record<TagId, string>, projects: Proje
 
 const METADATA = ['From', 'To', 'Subject', 'Date', 'List-Unsubscribe', 'List-Unsubscribe-Post'].map((h) => `metadataHeaders=${h}`).join('&')
 
-export async function listThreads(google: Google, userId: string, query: ThreadQuery): Promise<ThreadSummary[]> {
+/**
+ * The conversations in a mailbox. `known` maps conversation ids the browser already has to
+ * their change number: those that haven't changed come back as `{ unchanged: true }` without
+ * being read again, so a refresh where little changed costs one list call instead of thirty reads.
+ */
+export async function listThreads(google: Google, userId: string, query: ThreadQuery, known: Record<string, string> = {}): Promise<(ThreadSummary | UnchangedThread)[]> {
   const [tags, projects] = await Promise.all([tagLabels(google), projectsOf(userId)])
   const labelIds: string[] = []
   const q: string[] = []
@@ -219,9 +225,17 @@ export async function listThreads(google: Google, userId: string, query: ThreadQ
   if (q.length) params.set('q', q.join(' '))
   if (includeSpamTrash) params.set('includeSpamTrash', 'true')
 
-  const list = await timed('list', google.request<{ threads?: { id: string }[] }>(`${GMAIL}/threads?${params}`))
-  const threads = await timed('threads', threadsMetadata(google, (list.threads ?? []).map((t) => t.id)))
-  return threads.filter((t) => t.messages?.length).map((t) => summarize(t, tags, projects))
+  const list = await timed('list', google.request<{ threads?: { id: string; historyId?: string }[] }>(`${GMAIL}/threads?${params}`))
+  const listed = list.threads ?? []
+  const same = (t: { id: string; historyId?: string }) => !!t.historyId && known[t.id] === t.historyId
+  const fetched = await timed('threads', threadsMetadata(google, listed.filter((t) => !same(t)).map((t) => t.id)))
+  const byId = new Map(fetched.map((t) => [t.id, t]))
+  return listed.flatMap((t): (ThreadSummary | UnchangedThread)[] => {
+    if (same(t)) return [{ id: t.id, historyId: t.historyId!, unchanged: true }]
+    const thread = byId.get(t.id)
+    if (!thread?.messages?.length) return []
+    return [{ ...summarize(thread, tags, projects), historyId: thread.historyId ?? t.historyId }]
+  })
 }
 
 /**

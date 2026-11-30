@@ -1,7 +1,7 @@
 import { api as callApi, ApiError, reportReconnectNeeded, supabase } from '../auth/cloud'
 import { addDays, parseDate, toLocalIso } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import type { Account, CalendarEvent, CalendarInfo, Contact, Project, ProjectFile, TagId, Thread, ThreadSummary } from '../lib/types'
+import type { Account, CalendarEvent, CalendarInfo, Contact, Project, ProjectFile, TagId, Thread, ThreadSummary, UnchangedThread } from '../lib/types'
 import type { Backend } from './backend'
 import { invalidate, keys } from './store'
 
@@ -88,16 +88,69 @@ export function createLiveBackend(userId: string, account: Account): Backend {
   const gmail = <T>(body: Record<string, unknown>) => api<T>('gmail', body)
   const calendar = <T>(body: Record<string, unknown>) => api<T>('calendar', body)
 
-  /** Re-counts tags and unread mail for these projects, then shows the new numbers. */
+  /**
+   * Re-counts tags and unread mail for these projects, then shows the new numbers. Requests
+   * made close together are bundled into one, a few seconds after the last (archiving ten
+   * conversations in a row shouldn't count the same project ten times).
+   */
   let refreshing: Promise<void> | null = null
+  const pendingStats = new Set<string>()
+  let statsTimer: number | undefined
   const refreshStats = (projectIds?: (string | null | undefined)[]) => {
-    const ids = projectIds?.filter((id): id is string => !!id)
-    if (ids && ids.length === 0) return
-    const run = api('projects', { action: 'refresh', projectIds: ids })
-      .then(() => invalidate(keys.projects))
-      .catch((error) => console.warn('Could not refresh project numbers', error))
-    if (!ids) refreshing = run.finally(() => (refreshing = null))
+    if (!projectIds) {
+      // Everything (the periodic refresh): its own request.
+      const run = api('projects', { action: 'refresh' })
+        .then(() => invalidate(keys.projects))
+        .catch((error) => console.warn('Could not refresh project numbers', error))
+      refreshing = run.finally(() => (refreshing = null))
+      return
+    }
+    for (const id of projectIds) if (id) pendingStats.add(id)
+    if (!pendingStats.size) return
+    window.clearTimeout(statsTimer)
+    statsTimer = window.setTimeout(() => {
+      const ids = [...pendingStats]
+      pendingStats.clear()
+      void api('projects', { action: 'refresh', projectIds: ids })
+        .then(() => invalidate(keys.projects))
+        .catch((error) => console.warn('Could not refresh project numbers', error))
+    }, 2500)
   }
+
+  /**
+   * Changes to mail go to Google one at a time, in order. If Google says "slow down", the
+   * change waits and tries again (up to three times) instead of failing in front of you.
+   */
+  let writes: Promise<unknown> = Promise.resolve()
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const patiently = async <T>(task: () => Promise<T>, attempt = 0): Promise<T> => {
+    try {
+      return await task()
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'google_busy' && attempt < 3) {
+        await pause(1500 * 2 ** attempt)
+        return patiently(task, attempt + 1)
+      }
+      throw error
+    }
+  }
+  const queued = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = writes.then(() => patiently(task))
+    writes = run.catch(() => undefined)
+    return run
+  }
+
+  /**
+   * Conversations seen in lists, with Gmail's change number. Lists send these along, and the
+   * server skips re-reading the ones that haven't changed (see listThreads in server/mail.ts).
+   */
+  const seen = new Map<string, ThreadSummary>()
+  const remember = (summary: ThreadSummary) => {
+    seen.delete(summary.id)
+    seen.set(summary.id, summary)
+    if (seen.size > 500) seen.delete(seen.keys().next().value!)
+  }
+
   let refreshedAt = 0
 
   const unwrap = <T>({ data, error }: { data: T | null; error: { message: string } | null }) => {
@@ -111,33 +164,40 @@ export function createLiveBackend(userId: string, account: Account): Backend {
     kind: 'live',
     account,
 
-    listThreads: (query) => gmail<ThreadSummary[]>({ action: 'listThreads', query }),
-    getThread: (id) => gmail<Thread>({ action: 'getThread', id }),
+    async listThreads(query) {
+      const known = Object.fromEntries([...seen.values()].filter((t) => t.historyId).map((t) => [t.id, t.historyId!]))
+      const rows = await patiently(() => gmail<(ThreadSummary | UnchangedThread)[]>({ action: 'listThreads', query, known }))
+      // Look up the unchanged ones before remembering new ones (which may push old ones out).
+      const list = rows.map((row) => ('unchanged' in row ? seen.get(row.id) : row))
+      for (const summary of list) if (summary) remember(summary)
+      return list.filter((summary): summary is ThreadSummary => !!summary)
+    },
+    getThread: (id) => patiently(() => gmail<Thread>({ action: 'getThread', id })),
 
     async setThreadTag(id, tag) {
-      const { project } = await gmail<{ project: string | null }>({ action: 'setTag', id, tag })
+      const { project } = await queued(() => gmail<{ project: string | null }>({ action: 'setTag', id, tag }))
       refreshStats([project])
     },
     async setThreadProject(id, projectId) {
-      const { changed } = await gmail<{ changed: string[] }>({ action: 'setProject', id, projectId })
+      const { changed } = await queued(() => gmail<{ changed: string[] }>({ action: 'setProject', id, projectId }))
       refreshStats(changed)
     },
     async setThreadRead(id, read) {
-      const { project } = await gmail<{ project: string | null }>({ action: 'setRead', id, read })
+      const { project } = await queued(() => gmail<{ project: string | null }>({ action: 'setRead', id, read }))
       refreshStats([project])
     },
     async setThreadArchived(id, archived) {
-      await gmail({ action: 'setArchived', id, archived })
+      await queued(() => gmail({ action: 'setArchived', id, archived }))
     },
     async trashThread(id) {
-      await gmail({ action: 'trash', id })
+      await queued(() => gmail({ action: 'trash', id }))
     },
     async setThreadSpam(id, spam) {
-      await gmail({ action: 'setSpam', id, spam })
+      await queued(() => gmail({ action: 'setSpam', id, spam }))
     },
     unsubscribe: (id) => gmail({ action: 'unsubscribe', id }),
     async send(draft) {
-      await gmail({ action: 'send', draft })
+      await patiently(() => gmail({ action: 'send', draft }))
     },
     async attachmentUrl(messageId, attachmentId, _filename, mimeType) {
       const blob = await api<Blob>('gmail', { action: 'attachment', messageId, attachmentId, mimeType }, 'blob')

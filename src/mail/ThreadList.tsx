@@ -37,7 +37,7 @@ export function ThreadList({ threads, selectedId, onOpen, variant = 'full', proj
               className={`thread-row ${thread.unread ? 'is-unread' : ''} ${thread.id === selectedId ? 'is-selected' : ''}`}
               aria-current={thread.id === selectedId ? 'true' : undefined}
               onClick={() => onOpen(thread)}
-              onPointerEnter={onHover ? () => (hoverTimer = window.setTimeout(() => onHover(thread), 120)) : undefined}
+              onPointerEnter={onHover ? () => (hoverTimer = window.setTimeout(() => onHover(thread), 300)) : undefined}
               onPointerLeave={onHover ? () => window.clearTimeout(hoverTimer) : undefined}
             >
               <span className="thread-row__top">

@@ -7,7 +7,7 @@ import { touchProjects } from '../server/projects.js'
 import { requireUser } from '../server/supabase.js'
 
 type Body =
-  | { action: 'listThreads'; query: ThreadQuery }
+  | { action: 'listThreads'; query: ThreadQuery; known?: Record<string, string> }
   | { action: 'getThread'; id: string }
   | { action: 'setTag'; id: string; tag: TagId | null }
   | { action: 'setProject'; id: string; projectId: string | null }
@@ -31,8 +31,15 @@ export function POST(request: Request) {
     const label = (id: string, add: string[], remove: string[]) => mail.modifyThread(google, id, add, remove)
 
     switch (body.action) {
-      case 'listThreads':
-        return json(await mail.listThreads(google, user.id, body.query))
+      case 'listThreads': {
+        // What the browser already has (id → change number), at most 500, well-formed only.
+        const known = Object.fromEntries(
+          Object.entries(body.known && typeof body.known === 'object' ? body.known : {})
+            .filter(([id, history]) => ID.test(id) && typeof history === 'string' && /^\d{1,24}$/.test(history))
+            .slice(0, 500),
+        )
+        return json(await mail.listThreads(google, user.id, body.query, known))
+      }
       case 'getThread':
         return json(await mail.getThread(google, user.id, body.id))
       case 'setTag':

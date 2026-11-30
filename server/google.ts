@@ -96,11 +96,46 @@ async function accessToken(account: GoogleAccount, force = false) {
   return refresh(account)
 }
 
+// Gmail counts "quota units": about 250 per person per second (reading a conversation 10,
+// a message 5, a list 10, a change 10, sending 100). Rayons stays under 200 a second by waiting
+// before a call that would go over, so Google doesn't have to tell it to slow down. The budget
+// lives in this server instance, which covers the bursts one request makes (a list of 30
+// conversations, a project's attachments).
+const UNITS_PER_SECOND = 200
+const UNITS_BURST = 250
+const budgets = new Map<string, { units: number; at: number }>()
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function spend(accountId: string, units: number) {
+  if (units <= 0) return
+  const now = Date.now()
+  const budget = budgets.get(accountId) ?? { units: UNITS_BURST, at: now }
+  budget.units = Math.min(UNITS_BURST, budget.units + ((now - budget.at) / 1000) * UNITS_PER_SECOND) - units
+  budget.at = now
+  budgets.set(accountId, budget)
+  // Overdrawn: wait until the budget has refilled by that much.
+  if (budget.units < 0) await timed('pacing', sleep((-budget.units / UNITS_PER_SECOND) * 1000))
+}
+
+/** Roughly what a Gmail call costs in quota units (0 for other Google APIs). */
+export function gmailUnits(url: string, method = 'GET'): number {
+  const path = url.replace(/^https:\/\/gmail\.googleapis\.com/, '').split('?')[0]
+  if (!path.startsWith('/gmail/') || path.startsWith('/batch')) return 0
+  if (path.endsWith('/messages/send')) return 100
+  if (path.endsWith('/batchModify')) return 50
+  if (/\/(modify|trash|untrash)$/.test(path)) return 10
+  if (path.includes('/attachments/')) return 5
+  if (path.includes('/labels')) return method === 'GET' ? 1 : 5
+  if (/\/threads(\/[^/]+)?$/.test(path)) return 10
+  return 5
+}
+
 /** Calls a Google API as this account, refreshing the token when needed. */
 export function googleClient(account: GoogleAccount) {
   let token: Promise<string> | null = null
 
-  async function call(url: string, init: RequestInit = {}, attempt = 0): Promise<Response> {
+  async function call(url: string, init: RequestInit = {}, attempt = 0, units = gmailUnits(url, init.method)): Promise<Response> {
+    await spend(account.id, units)
     token ??= accessToken(account)
     const response = await fetch(url, {
       ...init,
@@ -108,13 +143,17 @@ export function googleClient(account: GoogleAccount) {
     })
     if (response.status === 401 && attempt === 0) {
       token = accessToken(account, true)
-      return call(url, init, 1)
+      return call(url, init, 1, units)
     }
-    // Gmail allows about 25 conversation reads a second per person. When it says "slow down"
-    // (429, or 403 with a rate-limit reason) wait and try again, up to three times.
-    if ((response.status === 429 || (response.status === 403 && isRateLimit(await response.clone().text()))) && attempt < 3) {
-      await new Promise((resolve) => setTimeout(resolve, 800 * 2 ** attempt + Math.random() * 300))
-      return call(url, init, attempt + 1)
+    // If Google still says "slow down" (429, or 403 with a rate-limit reason): empty the budget,
+    // wait as long as it asks (Retry-After) or a growing pause, and try again, up to four times.
+    if ((response.status === 429 || (response.status === 403 && isRateLimit(await response.clone().text()))) && attempt < 4) {
+      const budget = budgets.get(account.id)
+      if (budget) budget.units = Math.min(budget.units, 0)
+      const asked = Number(response.headers.get('retry-after'))
+      const wait = Number.isFinite(asked) && asked > 0 ? Math.min(asked * 1000, 8000) : 700 * 2 ** attempt + Math.random() * 300
+      await timed('backoff', sleep(wait))
+      return call(url, init, attempt + 1, units)
     }
     return response
   }
@@ -155,11 +194,13 @@ export function googleClient(account: GoogleAccount) {
     const boundary = `batch_${Math.random().toString(36).slice(2)}`
     const body =
       paths.map((path, index) => `--${boundary}\r\nContent-Type: application/http\r\nContent-ID: <item${index}>\r\n\r\nGET ${path}\r\n\r\n`).join('') + `--${boundary}--`
-    const response = await call(`https://gmail.googleapis.com/batch/${service}`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/mixed; boundary=${boundary}` },
-      body,
-    })
+    const units = paths.reduce((sum, path) => sum + gmailUnits(`https://gmail.googleapis.com${path}`), 0)
+    const response = await call(
+      `https://gmail.googleapis.com/batch/${service}`,
+      { method: 'POST', headers: { 'Content-Type': `multipart/mixed; boundary=${boundary}` }, body },
+      0,
+      units,
+    )
     if (!response.ok) throw new HttpError(502, 'google_error', 'Google is not answering right now. Please try again.')
     const replyBoundary = response.headers.get('content-type')?.match(/boundary=([^;]+)/)?.[1]
     const text = await response.text()

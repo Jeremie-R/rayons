@@ -110,13 +110,14 @@ export function updateCached<T>(prefix: string, update: (data: T, key: string) =
 }
 
 /** Loads something ahead of time (hovered rows, the next conversation), once. */
-export function prefetch<T>(key: string, fetcher: () => Promise<T>) {
-  if (cache.has(key) || inFlight.has(key)) return
+export function prefetch<T>(key: string, fetcher: () => Promise<T>): Promise<void> | null {
+  if (cache.has(key) || inFlight.has(key)) return null
   const promise = fetcher()
     .then((data) => remember(key, data))
     .catch(() => {})
     .finally(() => inFlight.delete(key))
   inFlight.set(key, promise)
+  return promise
 }
 
 interface QueryState<T> {

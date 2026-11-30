@@ -267,16 +267,41 @@ const FeedbackContext = createContext<(message: string, options?: { action?: Toa
 export const useFeedback = () => useContext(FeedbackContext)
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([])
+  const [toasts, setToasts] = useState<(Toast & { count: number; undos: (() => void)[] })[]>([])
   const nextId = useRef(1)
-  const dismiss = useCallback((id: number) => setToasts((list) => list.filter((toast) => toast.id !== id)), [])
-  const notify = useCallback(
-    (message: string, options: { action?: Toast['action']; tone?: Toast['tone'] } = {}) => {
-      const id = nextId.current++
-      setToasts((list) => [...list.slice(-2), { id, message, action: options.action, tone: options.tone ?? 'info' }])
-      setTimeout(() => dismiss(id), options.action ? 6000 : 3500)
+  const timers = useRef(new Map<number, number>())
+  const dismiss = useCallback((id: number) => {
+    window.clearTimeout(timers.current.get(id))
+    timers.current.delete(id)
+    setToasts((list) => list.filter((toast) => toast.id !== id))
+  }, [])
+  const later = useCallback(
+    (id: number, ms: number) => {
+      window.clearTimeout(timers.current.get(id))
+      timers.current.set(id, window.setTimeout(() => dismiss(id), ms))
     },
     [dismiss],
+  )
+  const notify = useCallback(
+    (message: string, options: { action?: Toast['action']; tone?: Toast['tone'] } = {}) => {
+      const tone = options.tone ?? 'info'
+      const wait = options.action ? 6000 : 3500
+      setToasts((list) => {
+        // The same message again (archiving one after another): one toast with a count, and
+        // Undo undoes them all.
+        const same = list.find((toast) => toast.message === message && toast.tone === tone)
+        if (same) {
+          later(same.id, wait)
+          return list.map((toast) =>
+            toast.id === same.id ? { ...toast, count: toast.count + 1, undos: options.action ? [...toast.undos, options.action.run] : toast.undos } : toast,
+          )
+        }
+        const id = nextId.current++
+        later(id, wait)
+        return [...list.slice(-2), { id, message, action: options.action, tone, count: 1, undos: options.action ? [options.action.run] : [] }]
+      })
+    },
+    [later],
   )
   return (
     <FeedbackContext.Provider value={notify}>
@@ -285,16 +310,22 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div key={toast.id} className={`toast toast--${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'}>
             <span>{toast.message}</span>
+            {toast.count > 1 && (
+              <span className="toast__count" aria-label={`${toast.count} times`}>
+                {toast.count}
+              </span>
+            )}
             {toast.action && (
               <button
                 type="button"
                 className="toast__action"
                 onClick={() => {
-                  toast.action!.run()
+                  // Newest first, so the list returns to how it was.
+                  for (const undo of [...toast.undos].reverse()) undo()
                   dismiss(toast.id)
                 }}
               >
-                {toast.action.label}
+                {toast.count > 1 && toast.undos.length > 1 ? `${toast.action.label} all` : toast.action.label}
               </button>
             )}
           </div>

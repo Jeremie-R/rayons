@@ -40,6 +40,8 @@ An event can belong with a mail without any project (an invitation, a booking): 
 
 Speed: the browser keeps recent lists and conversations on the device (localStorage, live accounts only, cleared on sign-out) and shows them at once while fresh ones load; archive, trash and spam take the row out of the list before the server answers; hovering a row, and the conversations either side of the open one, load ahead. On the server, inbox rows come from one Gmail batch request rather than one request each, the sign-in token is checked locally against Supabase's published keys, and every api/ response carries a `Server-Timing` header (auth, account, list, threads, total) to see where time goes.
 
+Staying under Gmail's limits (about 250 quota units per person per second; reading a conversation costs 10): the server paces its own calls below 200 units a second and honours `Retry-After` when Google pushes back (`spend` in `server/google.ts`). Lists send the change numbers (`historyId`) of conversations the browser already has, and only changed ones are read again, so a refresh where nothing moved costs 10 units instead of about 310. In the browser, changes to mail go one at a time and retry quietly if Google is busy; lists and project numbers refresh once, shortly after a burst of actions; rows load ahead only when the pointer rests on them, one at a time.
+
 Projects keep two numbers from Google so the project list loads instantly: the rolled-up `tags` and `unread_count`. The server refreshes them after a change and every few minutes when the list is open (`server/projects.ts`).
 
 ## Behaviour decided in the spec

@@ -102,7 +102,15 @@ export function InboxScreen() {
   const [listWidth, setListWidth] = useListWidth()
   const actions = useMailActions()
   const searchInput = useRef<HTMLInputElement>(null)
-  const load = (id: string) => prefetch(keys.thread(id), () => backend.getThread(id))
+  // Rows the pointer rests on load ahead, one at a time (sweeping over the list loads little).
+  const loadingAhead = useRef(false)
+  const load = (id: string) => {
+    if (loadingAhead.current) return
+    const started = prefetch(keys.thread(id), () => backend.getThread(id))
+    if (!started) return
+    loadingAhead.current = true
+    void started.finally(() => (loadingAhead.current = false))
+  }
 
   // Gmail's keys: j/k move through conversations, / searches, c composes.
   const step = (direction: 1 | -1) => {
