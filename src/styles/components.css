@@ -923,6 +923,13 @@ select.field__input {
   transition: background-color 0.15s, color 0.15s;
 }
 
+/* Hidden list: the button sits on the navigation rail's edge. Fixed, so the main area's
+   overflow (hidden) doesn't cut off the half over the rail. */
+.list-edge.is-collapsed .list-edge__toggle {
+  position: fixed;
+  left: calc(var(--rail) - 0.5px);
+}
+
 .list-edge__toggle:hover {
   background: var(--fill);
   color: var(--ink);

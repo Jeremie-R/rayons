@@ -102,7 +102,7 @@ function LoadedProject({ project, threadId, onBack, switcher }: { project: Proje
     <article className="project" aria-label={project.name}>
       <header className="hero" ref={hero}>
         <div className="hero__title">
-          <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />
+          {!switcher && <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />}
           {renaming ? (
             <input
               className="hero__rename"

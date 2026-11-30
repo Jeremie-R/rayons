@@ -245,7 +245,8 @@ function LoadedThread({ thread, onBack, embedded, onGone, markRead, nav }: { thr
         <div className="hero__title">
           {(onBack || nav) && (
             <span className="hero__back hero__lead">
-              {onBack && <IconButton icon={BackIcon} label="Back to the list" shortcut={shortcuts ? 'u' : undefined} size={24} onClick={onBack} />}
+              {/* With the list hidden there's no list to go back to: only the arrows through it. */}
+              {onBack && !nav && <IconButton icon={BackIcon} label="Back to the list" shortcut={shortcuts ? 'u' : undefined} size={24} onClick={onBack} />}
               {nav && (
                 <>
                   <IconButton icon={UpIcon} label="Previous conversation" shortcut="k" size={24} disabled={!nav.prev} onClick={() => nav.prev?.()} />
