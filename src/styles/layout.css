@@ -688,3 +688,41 @@
     line-height: 1.3;
   }
 }
+
+/* Changes on their way to Gmail (SyncStatus): grey and still; a warning when one failed. */
+.sync {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  animation: fade-in 0.2s;
+}
+
+.sync.is-failed {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.sync.is-failed:hover {
+  background: color-mix(in srgb, var(--danger) 16%, var(--danger-bg));
+}
+
+/* Phones: a small round sign above the tab bar, bottom left (the Reply button is on the right). */
+.sync--float {
+  position: fixed;
+  left: 16px;
+  bottom: calc(var(--tabbar) + 24px + var(--safe-bottom));
+  z-index: 41;
+  background: var(--fill, var(--selected));
+}
+
+.shell--detail .sync--float {
+  bottom: calc(16px + var(--safe-bottom));
+}
+
+.sync__note {
+  max-width: 260px;
+  white-space: normal;
+}

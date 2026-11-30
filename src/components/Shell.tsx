@@ -4,6 +4,7 @@ import { useIsMobile } from '../lib/hooks'
 import { ComposeProvider } from '../mail/Composer'
 import { CommandBar } from './CommandBar'
 import { GlobalShortcuts } from './GlobalShortcuts'
+import { SyncStatus } from './SyncStatus'
 import { CalendarIcon, InboxIcon, ProjectsIcon, UserIcon } from './icons'
 import { tooltip, type IconComponent } from './ui'
 
@@ -28,6 +29,7 @@ export function Shell({ banner }: { banner?: ReactNode }) {
             <RailLink key={item.to} {...item} />
           ))}
           <span className="rail__spacer" />
+          <SyncStatus placement="rail" />
           <RailLink {...ACCOUNT} />
         </nav>
       )}
@@ -39,6 +41,7 @@ export function Shell({ banner }: { banner?: ReactNode }) {
         </ComposeProvider>
       </div>
       <GlobalShortcuts />
+      {mobile && <SyncStatus placement="float" />}
       {mobile && !detail && (
         <nav className="tabbar" aria-label="Main">
           <div className="tabbar__bar">

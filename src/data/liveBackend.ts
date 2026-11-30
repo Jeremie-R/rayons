@@ -4,6 +4,7 @@ import { isAutomated } from '../lib/contacts'
 import type { Account, CalendarEvent, CalendarInfo, Contact, Project, ProjectFile, TagId, Thread, ThreadSummary, UnchangedThread } from '../lib/types'
 import type { Backend } from './backend'
 import { invalidate, keys } from './store'
+import { trackChange } from './sync'
 
 // Gmail and Google Calendar through our api/ functions; projects, notes and files in Supabase.
 
@@ -137,6 +138,8 @@ export function createLiveBackend(userId: string, account: Account): Backend {
   const queued = <T>(task: () => Promise<T>): Promise<T> => {
     const run = writes.then(() => patiently(task))
     writes = run.catch(() => undefined)
+    // Counted for the "saving" sign; a failed change can be sent again from there.
+    trackChange(run, () => queued(task))
     return run
   }
 

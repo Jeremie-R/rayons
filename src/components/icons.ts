@@ -2,6 +2,7 @@
 // app uses, so a swap only happens here. Icons draw with currentColor.
 export {
   AlignLeft as NotesIcon,
+  AlertCircle as WarningIcon,
   Archive as ArchiveIcon,
   Bold01 as BoldIcon,
   ArrowLeft as BackIcon,
@@ -41,6 +42,7 @@ export {
   Paperclip as AttachmentIcon,
   Palette as AppearanceIcon,
   Plus as PlusIcon,
+  RefreshCw01 as RetryIcon,
   SearchLg as SearchIcon,
   Send01 as ComposeIcon,
   Settings04 as SettingsIcon,
@@ -50,6 +52,7 @@ export {
   Trash01 as TrashIcon,
   Underline01 as UnderlineIcon,
   Upload01 as UploadIcon,
+  UploadCloud01 as SyncIcon,
   User01 as UserIcon,
   UserPlus01 as AddContactIcon,
   Users01 as ContactsIcon,

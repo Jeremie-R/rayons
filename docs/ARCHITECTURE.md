@@ -42,6 +42,8 @@ Speed: the browser keeps recent lists and conversations on the device (localStor
 
 Staying under Gmail's limits (about 250 quota units per person per second; reading a conversation costs 10): the server paces its own calls below 200 units a second and honours `Retry-After` when Google pushes back (`spend` in `server/google.ts`). Lists send the change numbers (`historyId`) of conversations the browser already has, and only changed ones are read again, so a refresh where nothing moved costs 10 units instead of about 310. In the browser, changes to mail go one at a time and retry quietly if Google is busy; lists and project numbers refresh once, shortly after a burst of actions; rows load ahead only when the pointer rests on them, one at a time.
 
+Changes still on their way to Gmail are counted in `src/data/sync.ts`: a grey cloud appears (rail on desktop, above the tab bar on phones) only when a change has waited more than 0.6 s, a change that fails after its retries turns it into a warning with "Try again", and closing the page while changes are pending asks first.
+
 Projects keep two numbers from Google so the project list loads instantly: the rolled-up `tags` and `unread_count`. The server refreshes them after a change and every few minutes when the list is open (`server/projects.ts`).
 
 ## Behaviour decided in the spec
