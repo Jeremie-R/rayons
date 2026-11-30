@@ -9,6 +9,13 @@ export const TAGS = ['admin', 'event', 'buy', 'knowledge'] as const
 export type TagId = (typeof TAGS)[number]
 export type Tag = TagId | null
 
+/**
+ * Extra colours for events, apart from the four the tags use. Kept as Google Calendar's own
+ * event colour, so an event looks the same there.
+ */
+export const EVENT_COLOURS = ['yellow', 'red', 'purple', 'sky'] as const
+export type EventColour = (typeof EVENT_COLOURS)[number]
+
 export interface Person {
   name: string
   email: string
@@ -118,9 +125,11 @@ export interface CalendarEvent {
   canEdit: boolean
   /** Its picture: a theme picked by hand, 'none', or null to choose from the title. */
   art?: string | null
+  /** A colour picked for it; null shows the tag's colour. */
+  colour?: EventColour | null
 }
 
-export type EventDraft = Pick<CalendarEvent, 'title' | 'start' | 'end' | 'allDay' | 'location' | 'description' | 'tag' | 'projectId' | 'threadId' | 'art'> & {
+export type EventDraft = Pick<CalendarEvent, 'title' | 'start' | 'end' | 'allDay' | 'location' | 'description' | 'tag' | 'projectId' | 'threadId' | 'art' | 'colour'> & {
   calendarId?: string
 }
 
@@ -132,6 +141,8 @@ export interface Project {
   createdAt: string
   updatedAt: string
   archivedAt: string | null
+  /** The project's own tag, chosen by hand. Gives the project its colour. */
+  tag: Tag
   /** Rolled up from the tags of its threads and events (never set by hand). */
   tags: TagId[]
   /** Unread mail in this project. Shown on archived projects as "there's news". */

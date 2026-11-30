@@ -145,7 +145,7 @@ export function createDemoBackend(): Backend {
       if (thread.unread) unreadCount++
     }
     for (const event of data.events) if (event.projectId === project.id && event.tag) tags.add(event.tag)
-    return { ...project, tags: TAGS.filter((tag) => tags.has(tag)), unreadCount }
+    return { ...project, tag: project.tag ?? null, tags: TAGS.filter((tag) => tags.has(tag)), unreadCount }
   }
 
   const byDateDesc = (a: ThreadSummary, b: ThreadSummary) => b.date.localeCompare(a.date)
@@ -391,9 +391,9 @@ export function createDemoBackend(): Backend {
       return withRollup(findProject(id))
     },
 
-    async createProject(name) {
+    async createProject(name, options) {
       const now = new Date().toISOString()
-      const project = { id: `p${Date.now()}`, name, notes: '', status: 'active' as const, createdAt: now, updatedAt: now, archivedAt: null }
+      const project = { id: `p${Date.now()}`, name, notes: '', tag: options?.tag ?? null, status: 'active' as const, createdAt: now, updatedAt: now, archivedAt: null }
       data.projects.push(project)
       return done(withRollup(project))
     },

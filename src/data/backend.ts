@@ -64,8 +64,8 @@ export interface Backend {
   // Projects
   listProjects(): Promise<Project[]>
   getProject(id: string): Promise<Project>
-  createProject(name: string): Promise<Project>
-  updateProject(id: string, patch: { name?: string; notes?: string }): Promise<void>
+  createProject(name: string, options?: { tag?: Tag }): Promise<Project>
+  updateProject(id: string, patch: { name?: string; notes?: string; tag?: Tag }): Promise<void>
   /** Archiving a project also archives its mail; un-archiving leaves the mail where it is. */
   setProjectArchived(id: string, archived: boolean): Promise<void>
   deleteProject(id: string): Promise<void>

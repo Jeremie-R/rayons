@@ -1,15 +1,15 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { AddToProjectIcon, FilterIcon, ProjectsIcon } from '../components/icons'
+import { AddToProjectIcon, FilterIcon, ProjectsIcon, SidebarIcon } from '../components/icons'
 import { Dialog, Menu, MenuHeading, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
-import { Button, EmptyState, ErrorNote, IconButton, Loading, TagDot, TagDots } from '../components/ui'
-import { ResizeHandle, useListWidth } from '../components/ResizeHandle'
+import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip, TagDot, TagDots } from '../components/ui'
+import { ResizeHandle, useListHidden, useListWidth } from '../components/ResizeHandle'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { useShortcut } from '../lib/shortcuts'
 import { useIsMobile } from '../lib/hooks'
-import { TAG_INFO } from '../lib/tags'
-import { TAGS, type Project, type TagId } from '../lib/types'
+import { projectTags, TAG_INFO } from '../lib/tags'
+import { TAGS, type Project, type Tag, type TagId } from '../lib/types'
 import { errorText } from '../mail/actions'
 import { ThreadView } from '../mail/ThreadView'
 import { ProjectDetail } from './ProjectDetail'
@@ -30,7 +30,7 @@ export function ProjectsScreen() {
 
   const projects = (data ?? [])
     .filter((p) => (showArchived ? p.status === 'archived' : p.status === 'active'))
-    .filter((p) => !tag || p.tags.includes(tag))
+    .filter((p) => !tag || projectTags(p).includes(tag))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt)))
   const archivedWithNews = (data ?? []).filter((p) => p.status === 'archived' && p.unreadCount > 0).length
 
@@ -56,6 +56,11 @@ export function ProjectsScreen() {
       { replace: true },
     )
   }, [params])
+  // Desktop: the list can step aside while a project is open (⌘B, or the button).
+  const [listHidden, setListHidden] = useListHidden('projects')
+  const canHideList = !mobile && !!projectId
+  const hideList = canHideList && listHidden
+  useShortcut('Mod b', () => setListHidden(!listHidden), canHideList)
   useShortcut('j', () => step(1), !threadId)
   useShortcut('k', () => step(-1), !threadId)
   // On a phone, a conversation opened from a project gets the whole screen.
@@ -69,7 +74,7 @@ export function ProjectsScreen() {
     )
   }
 
-  const showList = !mobile || !projectId
+  const showList = (!mobile || !projectId) && !hideList
   return (
     <div className="split" style={{ '--list': `${listWidth}px` } as CSSProperties}>
       {showList && (
@@ -100,6 +105,7 @@ export function ProjectsScreen() {
                   </>
                 )}
               </Menu>
+              {canHideList && <IconButton icon={SidebarIcon} label="Hide the list" shortcut="Mod b" onClick={() => setListHidden(true)} />}
               <IconButton icon={AddToProjectIcon} label="New project" shortcut="c" variant="round" onClick={() => setCreating(true)} />
             </div>
           </header>
@@ -128,7 +134,7 @@ export function ProjectsScreen() {
                           {project.unreadCount} new
                         </span>
                       )}
-                      <TagDots tags={project.tags} />
+                      <TagDots tags={projectTags(project)} />
                     </button>
                   </li>
                 ))}
@@ -150,7 +156,7 @@ export function ProjectsScreen() {
       {(!mobile || projectId) && (
         <section className="detail-pane" aria-label="Project">
           {projectId ? (
-            <ProjectDetail key={projectId} projectId={projectId} threadId={threadId} onBack={() => navigate(`/projects${query}`)} />
+            <ProjectDetail key={projectId} projectId={projectId} threadId={threadId} onBack={() => navigate(`/projects${query}`)} onShowList={hideList ? () => setListHidden(false) : undefined} />
           ) : (
             <EmptyState title="Pick a project" icon={ProjectsIcon} art="project">
               Or start a new one. Add mail to a project from any conversation, with the{' '}
@@ -169,14 +175,16 @@ function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose
   const backend = useBackend()
   const notify = useFeedback()
   const [name, setName] = useState('')
+  const [tag, setTag] = useState<Tag>(null)
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     if (!name.trim() || busy) return
     setBusy(true)
     try {
-      const project = await backend.createProject(name.trim())
+      const project = await backend.createProject(name.trim(), { tag })
       invalidate(keys.projects)
       setName('')
+      setTag(null)
       onClose()
       onCreated(project)
     } catch (error) {
@@ -211,6 +219,14 @@ function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose
           <span className="field__label">Name</span>
           <input className="field__input field__input--title" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="House move, Lisbon trip…" />
         </label>
+        <div className="field">
+          <span className="field__label">Tag</span>
+          <div className="chips" role="radiogroup" aria-label="Tag">
+            {[...TAGS, null].map((t) => (
+              <TagChip key={t ?? 'none'} tag={t} active={tag === t} onClick={() => setTag(t)} />
+            ))}
+          </div>
+        </div>
       </form>
     </Dialog>
   )

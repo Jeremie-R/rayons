@@ -5,13 +5,20 @@
 | Object | Lives in | Holds | Links |
 |---|---|---|---|
 | Mail thread | Gmail | subject, messages, read/unread, archived, spam | one tag, 0–1 project |
-| Calendar event | Google Calendar | title, time, place, notes | one tag, 0–1 project, 0–1 mail thread |
-| Project | Supabase | name, notes, active/archived | 0–many threads, events, files |
+| Calendar event | Google Calendar | title, time, place, notes, colour | one tag, 0–1 project, 0–1 mail thread |
+| Project | Supabase | name, notes, one tag, active/archived | 0–many threads, events, files |
 | File | Supabase Storage, or a Gmail attachment | the file | one project |
-| Tag | fixed set | admin, event, buy, knowledge; none = "other" | threads and events |
+| Tag | fixed set | admin, event, buy, knowledge; none = "other" | threads, events and projects |
 | Contact | Supabase | name, address, photo, how often you wrote to / heard from them | suggestions in To, Cc, Bcc |
 
-A project's tags are never set by hand: they roll up from its threads and events.
+A project has its own tag, chosen by hand, which gives it its colour. The tags of its threads and
+events also roll up onto it (`tags`, never set by hand): the list shows both, own tag first, and
+the tag filter matches either.
+
+An event's colour is one of four the tags don't use (yellow, red, purple, light blue). It is
+Google Calendar's own event colour (`colorId`), so it looks the same there; a colour picked in
+Google shows as the nearest of the four, except the greens, orange and grey, which would read as
+tags. With no colour, an event shows its tag's.
 
 ## Google is the record
 
@@ -22,6 +29,7 @@ Rayons doesn't copy mail or events. It stores links *in Google*:
 | Tag on a thread | Gmail label `Rayons/<tag>` |
 | Thread in a project | Gmail label `Rayons/Projects/<project name>` (label id kept on the project row) |
 | Tag, project or mail on an event | private extended properties `rayonsTag`, `rayonsProject`, `rayonsThread` on the event |
+| Colour of an event | the event's `colorId` (5 yellow, 11 red, 3 purple, 7 light blue) |
 | Unread, archived, spam, trash | Gmail's own `UNREAD`, `INBOX`, `SPAM`, `TRASH` |
 
 Why:

@@ -4,14 +4,16 @@ import { Link } from 'react-router'
 import { ClockIcon, CloseIcon, EditIcon, FolderIcon, LinkIcon, LocationIcon, MailIcon, NotesIcon, TrashIcon } from '../components/icons'
 import { DateField, Select, TimeField } from '../components/fields'
 import { Dialog, useFeedback } from '../components/overlays'
+import { ColourSwatches } from '../components/pickers'
 import { Button, IconButton, TagChip, tooltip } from '../components/ui'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { addDays, dateKey, parseDate, toLocalIso } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
 import { htmlToText } from '../lib/html'
+import { projectTag } from '../lib/tags'
 import { ART_LABELS, ART_THEMES, ArtFor, artFor, EventArt } from './EventArt'
 import { useShortcut } from '../lib/shortcuts'
-import { TAGS, type CalendarEvent, type EventDraft, type Tag } from '../lib/types'
+import { TAGS, type CalendarEvent, type EventColour, type EventDraft, type Tag } from '../lib/types'
 import { errorText } from '../mail/actions'
 
 /** What the editor shows. `anchor` is the event or slot it opens next to (desktop). */
@@ -54,6 +56,7 @@ interface Form {
   threadId: string | null
   calendarId: string
   art: string | null
+  colour: EventColour | null
 }
 
 function toForm(event: EventDraft & { calendarId?: string }): Form {
@@ -75,6 +78,7 @@ function toForm(event: EventDraft & { calendarId?: string }): Form {
     threadId: event.threadId ?? null,
     calendarId: event.calendarId ?? '',
     art: event.art ?? null,
+    colour: event.colour ?? null,
   }
 }
 
@@ -98,6 +102,7 @@ function fromForm(form: Form): EventDraft | string {
     projectId: form.projectId,
     threadId: form.threadId,
     art: form.art,
+    colour: form.colour,
     ...(form.calendarId ? { calendarId: form.calendarId } : {}),
   }
   if (form.allDay) {
@@ -124,13 +129,15 @@ export function EventDialog({ editing, onClose, onDirtyChange }: { editing: Even
 function EventPanel({ editing, onClose, onDirtyChange }: { editing: EventEditing; onClose: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const mobile = useIsMobile()
   const [viewing, setViewing] = useState(editing.mode === 'edit')
+  // The event as last saved here (a colour picked while reading it), for the form to start from.
+  const [current, setCurrent] = useState(editing.mode === 'edit' ? editing.event : null)
   const title = editing.mode === 'edit' ? (viewing ? 'Event' : 'Edit event') : 'New event'
   const body = (wide: boolean, setDirty?: (dirty: boolean) => void) =>
-    viewing && editing.mode === 'edit' ? (
-      <EventView event={editing.event} onEdit={() => setViewing(false)} onClose={onClose} />
+    viewing && current ? (
+      <EventView event={current} onChanged={setCurrent} onEdit={() => setViewing(false)} onClose={onClose} />
     ) : (
       <EventForm
-        editing={editing}
+        editing={current ? { mode: 'edit', event: current, anchor: editing.anchor } : editing}
         onClose={onClose}
         wide={wide}
         onDirtyChange={(dirty) => {
@@ -168,12 +175,25 @@ function whenText(event: CalendarEvent) {
 }
 
 /** Reading an event: what, when, where (opens Google Maps), notes, its tag, project and mail. */
-function EventView({ event, onEdit, onClose }: { event: CalendarEvent; onEdit: () => void; onClose: () => void }) {
+function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void; onEdit: () => void; onClose: () => void }) {
   const backend = useBackend()
   const notify = useFeedback()
   const { data: projects } = useQuery(keys.projects, () => backend.listProjects())
   const { data: thread } = useQuery(event.threadId ? keys.thread(event.threadId) : null, () => backend.getThread(event.threadId!))
   const project = projects?.find((p) => p.id === event.projectId)
+
+  // A colour applies at once, without going through Edit.
+  const recolour = async (colour: EventColour | null) => {
+    const before = event
+    onChanged({ ...event, colour })
+    try {
+      onChanged(await backend.updateEvent(event.id, { colour }))
+      invalidate(keys.events, keys.projects)
+    } catch (error) {
+      onChanged(before)
+      notify(errorText(error), { tone: 'error' })
+    }
+  }
 
   const remove = async () => {
     if (!confirm(`Delete "${event.title}"? It will be removed from Google Calendar too.`)) return
@@ -235,6 +255,7 @@ function EventView({ event, onEdit, onClose }: { event: CalendarEvent; onEdit: (
           )}
         </div>
       )}
+      <ColourSwatches value={event.colour ?? null} tag={event.tag} onChange={(colour) => void recolour(colour)} />
       <div className="form__actions">
         {event.canEdit && <IconButton icon={TrashIcon} label="Delete event" size={16} onClick={remove} />}
         {event.link && (
@@ -362,7 +383,12 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
     try {
       if (original) {
         const { calendarId: _, ...patch } = draft
-        await backend.updateEvent(original.id, readOnly ? { tag: draft.tag, projectId: draft.projectId, threadId: draft.threadId, art: draft.art } : patch)
+        // Only send a colour that changed: one picked in Google that Rayons doesn't show stays.
+        if (form.colour === initial.colour) delete patch.colour
+        await backend.updateEvent(
+          original.id,
+          readOnly ? { tag: draft.tag, projectId: draft.projectId, threadId: draft.threadId, art: draft.art, ...('colour' in patch ? { colour: patch.colour } : {}) } : patch,
+        )
       } else {
         await backend.createEvent(draft)
       }
@@ -482,7 +508,7 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
       </div>
 
       {project && (
-        <Link to={`/projects/${project.id}`} className="project-card" data-tag={project.tags[0] ?? 'none'} onClick={onClose}>
+        <Link to={`/projects/${project.id}`} className="project-card" data-tag={projectTag(project) ?? 'none'} onClick={onClose}>
           <FolderIcon size={20} />
           <span className="project-card__text">
             <span className="medium">{project.name}</span>
@@ -498,6 +524,11 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
             <TagChip key={tag ?? 'none'} tag={tag} active={form.tag === tag} onClick={() => set('tag', tag)} />
           ))}
         </div>
+      </div>
+
+      <div className="field">
+        <span className="field__label">Colour</span>
+        <ColourSwatches value={form.colour} tag={form.tag} onChange={(colour) => set('colour', colour)} />
       </div>
 
       <div className="field">
@@ -538,7 +569,7 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
         </div>
       )}
 
-      {readOnly && <p className="muted note">You were invited to this event, so only its tag, project and mail link can change here.</p>}
+      {readOnly && <p className="muted note">You were invited to this event, so only its tag, colour, project and mail link can change here.</p>}
     </div>
   )
 

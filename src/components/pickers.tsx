@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { keys, useBackend, useQuery } from '../data/store'
-import { TAG_INFO } from '../lib/tags'
-import { TAGS, type Project, type Tag } from '../lib/types'
-import { CloseIcon, FolderIcon, PlusIcon } from './icons'
+import { COLOUR_LABELS, TAG_INFO, tagLabel } from '../lib/tags'
+import { EVENT_COLOURS, TAGS, type EventColour, type Project, type Tag } from '../lib/types'
+import { CheckIcon, CloseIcon, FolderIcon, PlusIcon } from './icons'
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from './overlays'
-import { TagDot } from './ui'
+import { TagDot, tooltip } from './ui'
 
 type Trigger = Parameters<typeof Menu>[0]['trigger']
 
@@ -45,6 +45,50 @@ export function TagPicker({ value, onChange, trigger, label = 'Tag' }: { value: 
         </>
       )}
     </Menu>
+  )
+}
+
+/**
+ * An event's colour, as swatches: first its tag's colour (the default), then the four colours
+ * the tags don't use. Arrow keys move between them, like radio buttons.
+ */
+export function ColourSwatches({ value, tag, onChange, disabled }: { value: EventColour | null; tag: Tag; onChange: (colour: EventColour | null) => void; disabled?: boolean }) {
+  const options = [null, ...EVENT_COLOURS]
+  const labelOf = (colour: EventColour | null) => (colour ? COLOUR_LABELS[colour] : tag ? `The ${tagLabel(tag)} colour` : 'No colour')
+  return (
+    <div
+      className="swatches"
+      role="radiogroup"
+      aria-label="Colour"
+      onKeyDown={(event) => {
+        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+        if (!step) return
+        event.preventDefault()
+        const group = event.currentTarget
+        const next = options[(options.indexOf(value) + step + options.length) % options.length]
+        onChange(next)
+        requestAnimationFrame(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+      }}
+    >
+      {options.map((colour) => (
+        <button
+          key={colour ?? 'tag'}
+          type="button"
+          role="radio"
+          aria-checked={value === colour}
+          aria-label={labelOf(colour)}
+          tabIndex={value === colour ? 0 : -1}
+          disabled={disabled}
+          className="swatch"
+          data-tag={tag ?? 'none'}
+          data-colour={colour ?? undefined}
+          onClick={() => onChange(colour)}
+          {...tooltip(labelOf(colour))}
+        >
+          {value === colour && <CheckIcon size={14} aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
   )
 }
 

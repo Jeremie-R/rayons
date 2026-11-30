@@ -1,35 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
-import {
-  AddEventIcon,
-  AddToProjectIcon,
-  ArchiveIcon,
-  AttachmentIcon,
-  BackIcon,
-  CalendarIcon,
-  FolderIcon,
-  InboxIcon,
-  LinkIcon,
-  MailIcon,
-  MoreIcon,
-  PlusIcon,
-  ReplyIcon,
-  TagIcon,
-  SpamIcon,
-  TranslateIcon,
-  TrashIcon,
-  UnsubscribeIcon,
-} from '../components/icons'
+import { AddEventIcon, AddToProjectIcon, ArchiveIcon, AttachmentIcon, BackIcon, CalendarIcon, FolderIcon, InboxIcon, LinkIcon, MailIcon, MoreIcon, PlusIcon, ReplyIcon, SidebarIcon, SpamIcon, TagIcon, TranslateIcon, TrashIcon, UnsubscribeIcon } from '../components/icons'
 import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
 import { ProjectPicker, TagPicker } from '../components/pickers'
-import { Avatar, ErrorNote, IconButton, Loading, TagDot, tooltip } from '../components/ui'
+import { Avatar, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
 import { keys, useBackend, useQuery } from '../data/store'
 import { formatDay, formatListDate, formatTime, parseDate } from '../lib/dates'
 import { guessDate } from '../lib/guessDate'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
-import { tagLabel } from '../lib/tags'
+import { projectTag, tagLabel } from '../lib/tags'
 import type { Attachment, CalendarEvent, Message, Thread } from '../lib/types'
 import { errorText, useMailActions } from './actions'
 import { replyAllRecipients, ReplyComposer } from './Composer'
@@ -47,15 +28,17 @@ interface ThreadViewProps {
   onGone?: () => void
   /** Mark as read on open. Off when the thread was picked for you rather than opened. */
   markRead?: boolean
+  /** The list beside it is hidden: offer to show it where the back arrow was. */
+  onShowList?: () => void
 }
 
-export function ThreadView({ threadId, onBack, embedded, onGone, markRead = true }: ThreadViewProps) {
+export function ThreadView({ threadId, onBack, embedded, onGone, markRead = true, onShowList }: ThreadViewProps) {
   const backend = useBackend()
   const { data: thread, error, reload } = useQuery(keys.thread(threadId), () => backend.getThread(threadId))
 
   if (error && !thread) return <ErrorNote error={error} onRetry={reload} />
   if (!thread || thread.id !== threadId) return <Loading label="Loading conversation" />
-  return <LoadedThread key={thread.id} thread={thread} onBack={onBack} embedded={embedded} onGone={onGone} markRead={markRead} />
+  return <LoadedThread key={thread.id} thread={thread} onBack={onBack} embedded={embedded} onGone={onGone} markRead={markRead} onShowList={onShowList} />
 }
 
 /** Conversations whose people were remembered during this visit. */
@@ -63,7 +46,7 @@ const remembered = new Set<string>()
 
 const stripPrefixes = (subject: string) => subject.replace(/^((re|fwd?|sv|vs|aw|tr|antw)\s*:\s*)+/i, '').trim()
 
-function LoadedThread({ thread, onBack, embedded, onGone, markRead }: { thread: Thread } & Omit<ThreadViewProps, 'threadId'>) {
+function LoadedThread({ thread, onBack, embedded, onGone, markRead, onShowList }: { thread: Thread } & Omit<ThreadViewProps, 'threadId'>) {
   const backend = useBackend()
   const actions = useMailActions()
   const mobile = useIsMobile()
@@ -260,7 +243,11 @@ function LoadedThread({ thread, onBack, embedded, onGone, markRead }: { thread: 
     <article ref={article} className={`thread ${embedded ? 'thread--embedded' : ''}`} aria-label={thread.subject}>
       <header className="hero thread__hero">
         <div className="hero__title">
-          {onBack && <IconButton icon={BackIcon} label="Back to the list" shortcut={shortcuts ? 'u' : undefined} size={24} onClick={onBack} className="hero__back" />}
+          {onShowList ? (
+            <IconButton icon={SidebarIcon} label="Show the list" shortcut="Mod b" size={24} onClick={onShowList} className="hero__back" />
+          ) : (
+            onBack && <IconButton icon={BackIcon} label="Back to the list" shortcut={shortcuts ? 'u' : undefined} size={24} onClick={onBack} className="hero__back" />
+          )}
           <h1 className="hero__heading" data-tooltip={thread.subject} data-tooltip-truncated="">
             {thread.subject}
           </h1>
@@ -351,7 +338,7 @@ function CalendarRail({ events, onOpen, onAdd }: { events: CalendarEvent[]; onOp
             <li key={event.id}>
               <button type="button" className={`rail-event ${past ? 'is-past' : ''}`} onClick={(e) => onOpen(event, e.currentTarget.getBoundingClientRect())}>
                 <span className="rail-event__when">
-                  {event.tag && <TagDot tag={event.tag} />}
+                  <EventDot event={event} />
                   {formatDay(start)}
                   {!event.allDay && <span className="muted"> · {formatTime(start)}</span>}
                 </span>
@@ -442,7 +429,7 @@ function ProjectStrip({ projectId, threadId }: { projectId: string; threadId: st
   const next = useMemo(() => events?.find((event) => parseDate(event.end).getTime() > Date.now()), [events])
   if (!project) return null
   return (
-    <Link to={`/projects/${project.id}/mail/${threadId}`} className="project-strip" data-tag={project.tags[0] ?? 'none'}>
+    <Link to={`/projects/${project.id}/mail/${threadId}`} className="project-strip" data-tag={projectTag(project) ?? 'none'}>
       <FolderIcon size={16} />
       <span className="project-strip__text">
         <span className="medium">{project.name}</span>

@@ -276,6 +276,7 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
               type="button"
               className={`banner ${banner.continuesBefore ? 'continues-before' : ''} ${banner.continuesAfter ? 'continues-after' : ''}`}
               data-tag={tagOf(banner.event)}
+              data-colour={banner.event.colour ?? undefined}
               style={{ gridColumn: `${banner.from + 1} / ${banner.to + 2}`, gridRow: banner.row + 1 }}
               onClick={(e) => onOpen(banner.event, rectOf(e))}
               data-tooltip={banner.event.title}
@@ -320,6 +321,7 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
                     type="button"
                     className={`event-block ${height < 44 ? 'is-short' : ''}`}
                     data-tag={tagOf(event)}
+                    data-colour={event.colour ?? undefined}
                     style={{ top, height, left: `calc(${(column / columns) * 100}% + 4px)`, width: `calc(${100 / columns}% - 8px)` }}
                     onClick={(e) => onOpen(event, rectOf(e))}
                   >
@@ -346,12 +348,16 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
 // ---------------------------------------------------------------------------------------------
 // Month
 
-export function MonthGrid({ cursor, events, onOpen, onCreate, onDay }: ViewProps & { cursor: Date; onDay: (day: Date) => void }) {
+/**
+ * `compact` (phones): a day is one target that opens it. Its events are too small to tap one by
+ * one (a sliver of a 53px-wide cell), so they only show what's there.
+ */
+export function MonthGrid({ cursor, events, onOpen, onCreate, onDay, compact }: ViewProps & { cursor: Date; onDay: (day: Date) => void; compact?: boolean }) {
   const now = useNow()
   const first = startOfWeek(startOfMonth(cursor))
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i))
   return (
-    <div className="month-grid">
+    <div className={`month-grid ${compact ? 'month-grid--compact' : ''}`}>
       {days.slice(0, 7).map((day) => (
         <span key={`h${day.getDay()}`} className="month-grid__weekday">
           {formatWeekday(day)}
@@ -360,10 +366,30 @@ export function MonthGrid({ cursor, events, onOpen, onCreate, onDay }: ViewProps
       {days.map((day) => {
         const list = eventsOnDay(events, day)
         const visible = list.slice(0, 3)
+        const classes = `month-cell ${day.getMonth() !== cursor.getMonth() ? 'is-outside' : ''} ${isSameDay(day, now) ? 'is-today' : ''}`
+        if (compact) {
+          return (
+            <button
+              key={day.toISOString()}
+              type="button"
+              className={classes}
+              onClick={() => onDay(day)}
+              aria-label={`${formatLongDay(day)}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}
+            >
+              <span className="month-cell__date">{day.getDate()}</span>
+              {visible.map((event) => (
+                <span key={event.id} className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} data-colour={event.colour ?? undefined}>
+                  <span className="month-event__title">{event.title}</span>
+                </span>
+              ))}
+              {list.length > 3 && <span className="month-cell__more">+{list.length - 3}</span>}
+            </button>
+          )
+        }
         return (
           <div
             key={day.toISOString()}
-            className={`month-cell ${day.getMonth() !== cursor.getMonth() ? 'is-outside' : ''} ${isSameDay(day, now) ? 'is-today' : ''}`}
+            className={classes}
             onClick={(e) => {
               if (e.target !== e.currentTarget) return
               const at = new Date(day)
@@ -375,7 +401,7 @@ export function MonthGrid({ cursor, events, onOpen, onCreate, onDay }: ViewProps
               {day.getDate()}
             </button>
             {visible.map((event) => (
-              <button key={event.id} type="button" className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
+              <button key={event.id} type="button" className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} data-colour={event.colour ?? undefined} onClick={(e) => onOpen(event, rectOf(e))}>
                 {!isBanner(event) && <span className="month-event__time">{formatTime(parseDate(event.start))}</span>}
                 <span className="month-event__title">{event.title}</span>
               </button>
@@ -465,7 +491,7 @@ export function Schedule({ from, days, events, onOpen, projects, onMore }: Omit<
           <ul role="list">
             {dayEvents.map((event) => (
               <li key={event.id}>
-                <button type="button" className="schedule__event" data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
+                <button type="button" className="schedule__event" data-tag={tagOf(event)} data-colour={event.colour ?? undefined} onClick={(e) => onOpen(event, rectOf(e))}>
                   <span className="schedule__time">{isBanner(event) ? 'all day' : timeRange(event)}</span>
                   <span className="schedule__bar" aria-hidden="true" />
                   <span className="schedule__what">

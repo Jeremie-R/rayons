@@ -94,6 +94,35 @@
   --tag-fill: #7fcbb0;
 }
 
+/*
+ * Event colours: the four the tags leave free, in the same flat, light register, black on them.
+ * Set with data-colour next to data-tag; later in the file, so the colour wins over the tag.
+ */
+[data-colour='yellow'] {
+  --tag-fill: #ffd54f;
+}
+[data-colour='red'] {
+  --tag-fill: #f45b5b;
+}
+[data-colour='purple'] {
+  --tag-fill: #c690f0;
+}
+[data-colour='sky'] {
+  --tag-fill: #7fd0f2;
+}
+:root[data-theme='dark'] [data-colour='yellow'] {
+  --tag-fill: #f0cb55;
+}
+:root[data-theme='dark'] [data-colour='red'] {
+  --tag-fill: #ee7171;
+}
+:root[data-theme='dark'] [data-colour='purple'] {
+  --tag-fill: #c39cef;
+}
+:root[data-theme='dark'] [data-colour='sky'] {
+  --tag-fill: #86cdea;
+}
+
 /* Anything that used "pale tint + coloured text" now uses the fill and black text. */
 [data-tag] {
   --tag-bg: var(--tag-fill);
@@ -172,6 +201,12 @@
 .event-block__time,
 .event-block__where {
   color: color-mix(in srgb, var(--on-fill) 72%, var(--tag-fill));
+}
+
+/* Red is the darkest fill: its secondary text needs to be nearer black to stay readable (4.5:1). */
+[data-colour='red'] .event-block__time,
+[data-colour='red'] .event-block__where {
+  color: color-mix(in srgb, var(--on-fill) 86%, var(--tag-fill));
 }
 
 .banner {
@@ -450,4 +485,93 @@ kbd,
   background: var(--grain-soft), color-mix(in srgb, var(--ink) 84%, var(--page));
   color: var(--ink-inverse);
   filter: none;
+}
+
+/* Colour swatches (an event's colour) ----------------------------------------------------- */
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--grain), var(--tag-fill);
+  color: var(--on-fill);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.swatch:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
+}
+
+.swatch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.swatch:disabled {
+  opacity: 0.5;
+}
+
+/* Touch: bigger targets where there's room (last in the last file, so it wins) ---------------
+ * Every control is at least 24px (WCAG 2.2's minimum target size). A finger needs more, about
+ * 40 to 44px, so phones and touch screens get larger targets: mostly the same footprint, with
+ * the tappable area reaching into the space around it.
+ */
+@media (max-width: 719px), (pointer: coarse) {
+  .icon-button--plain {
+    width: 40px;
+    height: 40px;
+    margin: -8px;
+  }
+
+  .tag,
+  .file-chip,
+  .chip-button,
+  .language-hint,
+  .event-view__chip {
+    height: 36px;
+  }
+
+  .button--sm {
+    min-height: 36px;
+  }
+
+  .search {
+    height: 40px;
+  }
+
+  .recipient-chip {
+    height: 32px;
+  }
+
+  .recipient-chip__remove {
+    width: 28px;
+    height: 28px;
+  }
+
+  .quoted-toggle {
+    width: 44px;
+    height: 28px;
+  }
+
+  .swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .file__remove {
+    width: 36px;
+    height: 36px;
+  }
 }

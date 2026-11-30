@@ -1,4 +1,4 @@
-import type { CalendarEvent, CalendarInfo, EventDraft, TagId } from '../src/lib/types.js'
+import type { CalendarEvent, CalendarInfo, EventColour, EventDraft, TagId } from '../src/lib/types.js'
 import { CALENDAR, inParallel, type Google } from './google.js'
 import { HttpError } from './http.js'
 
@@ -6,6 +6,13 @@ import { HttpError } from './http.js'
 // (rayonsTag, rayonsProject): visible only to you, kept on your copy of invited events too.
 
 const TAGS: TagId[] = ['admin', 'event', 'buy', 'knowledge']
+
+// An event's colour is Google Calendar's own (colorId), so it shows there too. Ours, as
+// Google's: Banana, Tomato, Grape, Peacock.
+const COLOUR_IDS: Record<EventColour, string> = { yellow: '5', red: '11', purple: '3', sky: '7' }
+// Colours picked in Google Calendar show as the nearest of ours. The greens, orange and grey are
+// left out: they would read as the knowledge or buy tag.
+const FROM_GOOGLE: Record<string, EventColour> = { '5': 'yellow', '11': 'red', '4': 'red', '3': 'purple', '1': 'purple', '7': 'sky', '9': 'sky' }
 
 interface GCalendar {
   id: string
@@ -28,6 +35,7 @@ interface GEvent {
   end: { date?: string; dateTime?: string; timeZone?: string }
   organizer?: { self?: boolean }
   guestsCanModify?: boolean
+  colorId?: string
   extendedProperties?: { private?: Record<string, string> }
 }
 
@@ -59,6 +67,7 @@ function toEvent(calendar: CalendarInfo, event: GEvent): CalendarEvent {
     projectId: props.rayonsProject || null,
     threadId: props.rayonsThread || null,
     art: props.rayonsArt || null,
+    colour: (event.colorId && FROM_GOOGLE[event.colorId]) || null,
     link: event.htmlLink,
     canEdit: calendar.canEdit && (!event.organizer || !!event.organizer.self || !!event.guestsCanModify),
   }
@@ -101,6 +110,8 @@ function body(draft: Partial<EventDraft>, timeZone?: string) {
   if (draft.title !== undefined) out.summary = draft.title
   if (draft.location !== undefined) out.location = draft.location
   if (draft.description !== undefined) out.description = draft.description
+  // null puts the calendar's colour back.
+  if (draft.colour !== undefined) out.colorId = (draft.colour && COLOUR_IDS[draft.colour]) || null
   if (draft.start !== undefined && draft.end !== undefined) {
     if (draft.allDay) {
       out.start = { date: draft.start, dateTime: null }

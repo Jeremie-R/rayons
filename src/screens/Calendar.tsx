@@ -365,7 +365,7 @@ export function CalendarScreen() {
             onStep={mobile && view === 'day' ? step : undefined}
           />
         )}
-        {view === 'month' && <MonthGrid cursor={cursor} events={events} onOpen={open} onCreate={create} onDay={openDay} />}
+        {view === 'month' && <MonthGrid cursor={cursor} events={events} onOpen={open} onCreate={create} onDay={openDay} compact={mobile} />}
         {view === 'year' && <YearGrid cursor={cursor} events={events} onDay={openDay} />}
         {view === 'schedule' && (
           <Schedule from={cursor} days={scheduleDays} events={events} projects={projects ?? []} onOpen={open} onMore={() => setScheduleDays((d) => d + 30)} />

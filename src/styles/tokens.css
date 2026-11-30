@@ -62,7 +62,8 @@
   --list: 352px;
   --hero: 106px;
   --gutter: 24px;
-  --gutter-wide: 64px;
+  /* Side margin of an open conversation or project: room to breathe without wasting width. */
+  --gutter-wide: 40px;
   --tabbar: 64px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 

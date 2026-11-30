@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CheckIcon, SearchIcon } from '../components/icons'
 import { Dialog, useFeedback } from '../components/overlays'
-import { EmptyState, Loading, TagDot } from '../components/ui'
+import { EmptyState, EventDot, Loading } from '../components/ui'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { addDays, dateKey, formatDay, formatTime, parseDate, startOfDay } from '../lib/dates'
 import type { CalendarEvent, Thread } from '../lib/types'
@@ -69,7 +69,7 @@ function Picker({ thread }: { thread: Thread }) {
                     {!event.allDay && <span className="muted"> · {formatTime(start)}</span>}
                   </span>
                   <span className="link-events__title">
-                    {event.tag && <TagDot tag={event.tag} />}
+                    <EventDot event={event} />
                     {event.title}
                     {elsewhere && <span className="muted link-events__note"> · linked to another mail</span>}
                   </span>

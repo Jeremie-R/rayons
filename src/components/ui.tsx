@@ -1,15 +1,16 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode, type SVGProps } from 'react'
-import { TAGS, type Person, type Tag, type TagId } from '../lib/types'
+import type { CalendarEvent, Person, Tag, TagId } from '../lib/types'
 import { edgeColour, pictureFor } from '../lib/avatars'
 import { Illustration, type IllustrationKind } from './Illustration'
-import { tagLabel } from '../lib/tags'
+import { isMac } from '../lib/shortcuts'
+import { COLOUR_LABELS, tagLabel } from '../lib/tags'
 
 export type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>
 
 /** Props that give any element the app's tooltip (see Tooltips.tsx). */
 export const tooltip = (label: string, shortcut?: string) => ({
   'data-tooltip': label,
-  ...(shortcut ? { 'data-keys': shortcut, 'aria-keyshortcuts': shortcut.replace(' ', '+') } : {}),
+  ...(shortcut ? { 'data-keys': shortcut, 'aria-keyshortcuts': shortcut.replace('Mod', isMac ? 'Meta' : 'Control').replace(' ', '+') } : {}),
 })
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -82,11 +83,19 @@ export function TagDot({ tag, title }: { tag: Tag; title?: string }) {
   return <span className="tag-dot" data-tag={tag ?? 'none'} role="img" aria-label={title ?? `Tag: ${tagLabel(tag)}`} />
 }
 
+/** An event's dot: the colour picked for it, or its tag's. Nothing for a plain event. */
+export function EventDot({ event }: { event: Pick<CalendarEvent, 'tag' | 'colour'> }) {
+  if (!event.tag && !event.colour) return null
+  const label = [event.tag && `Tag: ${tagLabel(event.tag)}`, event.colour && COLOUR_LABELS[event.colour]].filter(Boolean).join(', ')
+  return <span className="tag-dot" data-tag={event.tag ?? 'none'} data-colour={event.colour ?? undefined} role="img" aria-label={label} />
+}
+
+/** Dots in the order given (a project's own tag comes first). */
 export function TagDots({ tags }: { tags: TagId[] }) {
   if (tags.length === 0) return null
   return (
     <span className="tag-dots" role="img" aria-label={`Tags: ${tags.map(tagLabel).join(', ')}`}>
-      {TAGS.filter((t) => tags.includes(t)).map((tag) => (
+      {[...new Set(tags)].map((tag) => (
         <span key={tag} className="tag-dot" data-tag={tag} />
       ))}
     </span>

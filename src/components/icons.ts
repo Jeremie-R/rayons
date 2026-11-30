@@ -30,6 +30,7 @@ export {
   InfoHexagon as SpamIcon,
   Italic01 as ItalicIcon,
   Keyboard01 as KeyboardIcon,
+  LayoutLeft as SidebarIcon,
   Link01 as LinkIcon,
   LinkBroken01 as UnlinkIcon,
   LinkExternal01 as OpenLinkIcon,

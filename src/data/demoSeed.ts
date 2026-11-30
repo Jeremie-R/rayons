@@ -30,7 +30,7 @@ export interface DemoData {
   contacts?: Contact[]
 }
 
-export const DEMO_VERSION = 6
+export const DEMO_VERSION = 7
 
 const person = (name: string, email: string): Person => ({ name, email })
 const solgarden = person('Solgården Homes', 'rentals@solgarden.example')
@@ -215,10 +215,10 @@ export function createDemoData(now = new Date()): DemoData {
     event('UX Nordic conference', allDay(1, 2), 'knowledge', 'p-ux', 'Slagthuset, Malmö'),
     event('Bank appointment', timed(0, [9, 10], [11, 0]), 'admin', 'p-house', 'Stortorget 4, 211 22 Malmö', 'Bring ID and the signed lease.'),
     event('Collect keys and first walkthrough', timed(1, [11, 0], [16, 0]), 'admin', 'p-house', 'Solgården office, Rosengatan 12, Malmö', '', 't3'),
-    event('Lunch with Sam', timed(2, [12, 30], [13, 15]), null, null, 'Saluhallen, Malmö', '', 't9'),
+    { ...event('Lunch with Sam', timed(2, [12, 30], [13, 15]), null, null, 'Saluhallen, Malmö', '', 't9'), colour: 'yellow' },
     event('UX crit session', timed(3, [14, 0], [17, 0]), 'knowledge', 'p-ux', 'Design school, room 3.14'),
     event('Furniture delivery', timed(4, [8, 30], [13, 30]), 'buy', 'p-house', 'Home'),
-    event('Climbing', timed(4, [15, 30], [17, 0]), null, null, 'Boulder Hall'),
+    { ...event('Climbing', timed(4, [15, 30], [17, 0]), null, null, 'Boulder Hall'), colour: 'red' },
     event("Sofia's birthday dinner", timed(5, [19, 0], [23, 0]), 'event', null, 'Sofia and Jonas, Möllevången', '', 't13'),
     event('Sofa delivery', timed(8, [10, 0], [12, 0]), 'buy', 'p-house', 'Home'),
     event('Flight to Lisbon', timed(10, [7, 5], [10, 40]), 'event', 'p-lisbon', 'Malmö Airport'),
@@ -234,6 +234,7 @@ export function createDemoData(now = new Date()): DemoData {
   const projects: DemoData['projects'] = [
     {
       id: 'p-house',
+      tag: 'admin',
       name: 'House move',
       notes: `Moving to Rosengatan 12 (apt 1102) at the end of the month.\n\nStill to do: change address at the post office, move the internet subscription, book a van for Saturday, and measure the bedroom for the wardrobe.`,
       status: 'active',
@@ -243,6 +244,7 @@ export function createDemoData(now = new Date()): DemoData {
     },
     {
       id: 'p-ux',
+      tag: 'knowledge',
       name: 'UX design class',
       notes: 'Evening course, Tuesdays 18:00 to 20:00. Final project: redesign the city bike app. Crit sessions on Thursdays.',
       status: 'active',
@@ -252,6 +254,7 @@ export function createDemoData(now = new Date()): DemoData {
     },
     {
       id: 'p-lisbon',
+      tag: 'event',
       name: 'Lisbon trip',
       notes: 'Four nights in Alfama. Ideas: Gulbenkian, LX Factory, day trip to Sintra, pastéis at Manteigaria.',
       status: 'active',
@@ -259,8 +262,8 @@ export function createDemoData(now = new Date()): DemoData {
       updatedAt: created(9),
       archivedAt: null,
     },
-    { id: 'p-tax', name: 'Tax return 2025', notes: 'Filed in May. Waiting for the refund.', status: 'archived', createdAt: created(200), updatedAt: created(40), archivedAt: created(40) },
-    { id: 'p-kitchen', name: 'Kitchen renovation', notes: 'Done! Warranty on the oven until 2028.', status: 'archived', createdAt: created(150), updatedAt: created(60), archivedAt: created(58) },
+    { id: 'p-tax', tag: 'admin', name: 'Tax return 2025', notes: 'Filed in May. Waiting for the refund.', status: 'archived', createdAt: created(200), updatedAt: created(40), archivedAt: created(40) },
+    { id: 'p-kitchen', tag: null, name: 'Kitchen renovation', notes: 'Done! Warranty on the oven until 2028.', status: 'archived', createdAt: created(150), updatedAt: created(60), archivedAt: created(58) },
   ]
 
   const files: ProjectFile[] = [

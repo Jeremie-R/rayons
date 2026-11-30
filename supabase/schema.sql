@@ -13,6 +13,8 @@ create table if not exists public.projects (
   name text not null check (char_length(name) between 1 and 200),
   notes text not null default '',
   status text not null default 'active' check (status in ('active', 'archived')),
+  -- The project's own tag, chosen by hand (null: none).
+  tag text check (tag in ('admin', 'event', 'buy', 'knowledge')),
   -- Rolled up from the project's mail and events by the server; never set by hand.
   tags text[] not null default '{}',
   unread_count integer not null default 0,
@@ -24,6 +26,9 @@ create table if not exists public.projects (
 );
 
 create index if not exists projects_user_id_idx on public.projects (user_id);
+
+-- Added after the first release: a project's own tag.
+alter table public.projects add column if not exists tag text check (tag in ('admin', 'event', 'buy', 'knowledge'));
 
 alter table public.projects enable row level security;
 

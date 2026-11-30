@@ -228,7 +228,7 @@
 @media (min-width: 720px) and (max-width: 1099px) {
   :root {
     --list: 300px;
-    --gutter-wide: 32px;
+    --gutter-wide: 24px;
   }
 }
 

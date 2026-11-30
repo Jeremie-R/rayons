@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 // Keyboard shortcuts, following Gmail and Google Calendar where they have one.
 // Keys are written as `event.key` values: 'e', 'U' (shift+u), '#', '?', 'Escape', 'ArrowLeft'.
-// A space makes a sequence: 'g i' is g then i, within 1.2 seconds.
+// A space makes a sequence: 'g i' is g then i, within 1.2 seconds. 'Mod b' is ⌘B (Ctrl+B off a Mac).
 // The most recently mounted handler for a key wins, so a dialog can override a screen.
 
 interface Entry {
@@ -22,12 +22,25 @@ function editable(target: EventTarget | null) {
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
+  if (event.altKey || event.isComposing) return
+  const withMod = event.metaKey || event.ctrlKey
+  // Only ⌘ on a Mac (Ctrl elsewhere), without Shift: the rest belongs to the browser.
+  if (withMod && (event.shiftKey || !(isMac ? event.metaKey : event.ctrlKey))) return
   if (editable(event.target)) return
   // Menus and dialogs handle their own keys; an open popover only lets Escape through.
   if (document.querySelector('dialog[open], .menu')) return
   const key = event.key
   if (key !== 'Escape' && document.querySelector('[data-blocks-shortcuts]')) return
+
+  if (withMod) {
+    const combo = `Mod ${key.toLowerCase()}`
+    const match = [...entries].reverse().find((entry) => entry.keys === combo && entry.enabled.current)
+    if (match) {
+      event.preventDefault()
+      match.run.current()
+    }
+    return
+  }
 
   const combo = prefix ? `${prefix} ${key}` : key
   const match = [...entries].reverse().find((entry) => entry.keys === combo && entry.enabled.current)
@@ -94,6 +107,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['v', 'Add to calendar'],
       ['I', 'Mark as read'],
       ['U', 'Mark as unread'],
+      ['Mod b', 'Hide or show the list'],
     ],
   },
   {
@@ -116,6 +130,8 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['c', 'New project'],
       ['j', 'Next project'],
       ['k', 'Previous project'],
+      ['l', 'Tag the project'],
+      ['Mod b', 'Hide or show the list'],
     ],
   },
 ]

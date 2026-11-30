@@ -32,6 +32,33 @@ export function useListWidth() {
   return [width, setWidth] as const
 }
 
+/**
+ * The list beside an open conversation or project can be hidden for more room (not on phones).
+ * Remembered on this device, for each screen.
+ */
+export function useListHidden(screen: 'inbox' | 'projects') {
+  const key = `rayons:list-hidden:${screen}`
+  const [hidden, setHiddenState] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const setHidden = useCallback(
+    (next: boolean) => {
+      setHiddenState(next)
+      try {
+        localStorage.setItem(key, next ? '1' : '0')
+      } catch {
+        // Remembered for this visit only.
+      }
+    },
+    [key],
+  )
+  return [hidden, setHidden] as const
+}
+
 export function ResizeHandle({ width, onChange }: { width: number; onChange: (width: number) => void }) {
   const [dragging, setDragging] = useState(false)
 

@@ -3,34 +3,60 @@ import { useNavigate } from 'react-router'
 import connectorDot from '../assets/event-connector.svg'
 import { EventArt } from '../calendar/EventArt'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
-import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, CloseIcon, EditIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, TrashIcon } from '../components/icons'
+import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, CloseIcon, EditIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, SidebarIcon, TagIcon, TrashIcon } from '../components/icons'
 import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
+import { TagPicker } from '../components/pickers'
 import { Editor } from '../components/Editor'
-import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip, TagDot } from '../components/ui'
-import { invalidate, keys, useBackend, useQuery } from '../data/store'
+import { Button, EmptyState, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
+import { invalidate, keys, updateCached, useBackend, useQuery } from '../data/store'
 import { formatBytes, formatDay, formatTime, parseDate } from '../lib/dates'
 import { useAutosave, useIsMobile } from '../lib/hooks'
 import { asEditorHtml } from '../lib/html'
-import type { CalendarEvent, Project, ProjectFile } from '../lib/types'
+import { useShortcut } from '../lib/shortcuts'
+import { tagLabel } from '../lib/tags'
+import type { CalendarEvent, Project, ProjectFile, Tag } from '../lib/types'
 import { errorText } from '../mail/actions'
 import { ThreadList } from '../mail/ThreadList'
 import { ThreadView } from '../mail/ThreadView'
 
-export function ProjectDetail({ projectId, threadId, onBack }: { projectId: string; threadId?: string; onBack: () => void }) {
+export function ProjectDetail({ projectId, threadId, onBack, onShowList }: { projectId: string; threadId?: string; onBack: () => void; onShowList?: () => void }) {
   const backend = useBackend()
   const { data: project, error, reload } = useQuery(keys.project(projectId), () => backend.getProject(projectId))
   if (error && !project) return <ErrorNote error={error} onRetry={reload} />
   if (!project) return <Loading label="Loading project" />
-  return <LoadedProject project={project} threadId={threadId} onBack={onBack} />
+  return <LoadedProject project={project} threadId={threadId} onBack={onBack} onShowList={onShowList} />
 }
 
-function LoadedProject({ project, threadId, onBack }: { project: Project; threadId?: string; onBack: () => void }) {
+function LoadedProject({ project, threadId, onBack, onShowList }: { project: Project; threadId?: string; onBack: () => void; onShowList?: () => void }) {
   const backend = useBackend()
   const notify = useFeedback()
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(project.name)
   const archived = project.status === 'archived'
+  const hero = useRef<HTMLElement>(null)
+
+  // The project's own tag: shows at once, then saves.
+  const setTag = async (tag: Tag) => {
+    const before = project.tag
+    if (tag === before) return
+    // The list (key "projects") and this project ("projects:<id>"); not its events or files.
+    const apply = (value: Tag) =>
+      updateCached<unknown>(keys.projects, (data, key) => {
+        if (key === keys.project(project.id)) return { ...(data as Project), tag: value }
+        if (key === keys.projects && Array.isArray(data)) return (data as Project[]).map((p) => (p.id === project.id ? { ...p, tag: value } : p))
+        return data
+      })
+    apply(tag)
+    try {
+      await backend.updateProject(project.id, { tag })
+      invalidate(keys.projects)
+    } catch (e) {
+      apply(before)
+      notify(errorText(e), { tone: 'error' })
+    }
+  }
+  useShortcut('l', () => hero.current?.querySelector<HTMLElement>('[data-menu="project-tag"]')?.click())
 
   const rename = async () => {
     setRenaming(false)
@@ -71,9 +97,13 @@ function LoadedProject({ project, threadId, onBack }: { project: Project; thread
 
   return (
     <article className="project" aria-label={project.name}>
-      <header className="hero">
+      <header className="hero" ref={hero}>
         <div className="hero__title">
-          <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />
+          {onShowList ? (
+            <IconButton icon={SidebarIcon} label="Show the list" shortcut="Mod b" size={24} onClick={onShowList} className="hero__back" />
+          ) : (
+            <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />
+          )}
           {renaming ? (
             <input
               className="hero__rename"
@@ -95,13 +125,23 @@ function LoadedProject({ project, threadId, onBack }: { project: Project; thread
               {project.name}
             </h1>
           )}
-          <span className="hero__chips">
-            {project.tags.map((tag) => (
-              <TagChip key={tag} tag={tag} title="From the mail and events in this project" />
-            ))}
-          </span>
         </div>
         <div className="hero__actions">
+          <TagPicker
+            value={project.tag}
+            onChange={(tag) => void setTag(tag)}
+            label="Tag this project"
+            trigger={(props) =>
+              // As in a conversation: a tag icon until there's a tag, then the tag itself.
+              project.tag ? (
+                <button type="button" {...props} data-menu="project-tag" data-tag={project.tag} className="tag tag--button" {...tooltip('Change tag', 'l')}>
+                  {tagLabel(project.tag)}
+                </button>
+              ) : (
+                <IconButton {...props} data-menu="project-tag" icon={TagIcon} label="Add a tag" shortcut="l" size={24} />
+              )
+            }
+          />
           <IconButton icon={archived ? InboxIcon : ArchiveIcon} label={archived ? 'Make active again' : 'Archive project and its mail'} size={24} onClick={toggleArchived} />
           <Menu label="Project actions" trigger={(props) => <IconButton {...props} icon={MoreIcon} label="Project actions" size={24} />}>
             {(close) => (
@@ -196,7 +236,7 @@ function EventCard({ event, past, onOpen }: { event: CalendarEvent; past: boolea
       <span className="event-card__when">
         <span>{formatDay(start)}</span>
         <span className="event-card__time">
-          {event.tag && <TagDot tag={event.tag} />}
+          <EventDot event={event} />
           {event.allDay ? 'all day' : formatTime(start)}
         </span>
       </span>

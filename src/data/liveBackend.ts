@@ -1,7 +1,7 @@
 import { api as callApi, ApiError, reportReconnectNeeded, supabase } from '../auth/cloud'
 import { addDays, parseDate, toLocalIso } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import type { Account, CalendarEvent, CalendarInfo, Contact, Project, ProjectFile, TagId, Thread, ThreadSummary, UnchangedThread } from '../lib/types'
+import { TAGS, type Account, type CalendarEvent, type CalendarInfo, type Contact, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary, type UnchangedThread } from '../lib/types'
 import type { Backend } from './backend'
 import { invalidate, keys } from './store'
 import { trackChange } from './sync'
@@ -13,6 +13,7 @@ interface ProjectRow {
   name: string
   notes: string
   status: 'active' | 'archived'
+  tag: string | null
   tags: TagId[]
   unread_count: number
   created_at: string
@@ -35,6 +36,7 @@ const toProject = (row: ProjectRow): Project => ({
   name: row.name,
   notes: row.notes,
   status: row.status,
+  tag: TAGS.find((tag) => tag === row.tag) ?? null,
   tags: row.tags,
   unreadCount: row.unread_count,
   createdAt: row.created_at,
@@ -272,8 +274,8 @@ export function createLiveBackend(userId: string, account: Account): Backend {
     async getProject(id) {
       return toProject(unwrap(await db.from('projects').select('*').eq('id', id).single()) as ProjectRow)
     },
-    async createProject(name) {
-      return toProject(unwrap(await db.from('projects').insert({ name, user_id: userId }).select('*').single()) as ProjectRow)
+    async createProject(name, options) {
+      return toProject(unwrap(await db.from('projects').insert({ name, user_id: userId, tag: options?.tag ?? null }).select('*').single()) as ProjectRow)
     },
     async updateProject(id, patch) {
       unwrap(await db.from('projects').update(patch).eq('id', id).select('id'))

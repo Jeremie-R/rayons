@@ -996,13 +996,14 @@
   .calendar__actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0;
     flex: none;
   }
 
+  /* 40px each, side by side: a full finger's width without widening the row. */
   .calendar__actions .icon-button--plain {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
     margin: 0;
   }
 
@@ -1012,7 +1013,7 @@
   }
 
   .calendar__header--phone .calendar__tools > .icon-button--plain {
-    width: 32px;
+    width: 40px;
     height: 40px;
     margin: 0;
     flex: none;
@@ -1064,4 +1065,31 @@
     min-width: 28px;
     height: 28px;
   }
+}
+
+/* Phones: each day of the month is one button (see MonthGrid). */
+.month-grid--compact .month-cell {
+  align-items: stretch;
+  text-align: left;
+  cursor: pointer;
+}
+
+.month-grid--compact .month-cell:active {
+  background: var(--hover);
+}
+
+.month-grid--compact .month-cell__date {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+}
+
+.month-grid--compact .month-event {
+  pointer-events: none;
+}
+
+.month-grid--compact .month-cell__more {
+  padding: 0 3px;
+  font-size: 11px;
+  color: var(--ink-muted);
 }
