@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ComposeIcon, FilterIcon, InboxIcon, SearchIcon, SidebarIcon } from '../components/icons'
+import { ComposeIcon, FilterIcon, InboxIcon, SearchIcon } from '../components/icons'
 import { Menu, MenuItem } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
 import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip } from '../components/ui'
-import { ResizeHandle, useListHidden, useListWidth } from '../components/ResizeHandle'
+import { ListEdge, useListHidden, useListWidth } from '../components/ResizeHandle'
 import { keys, prefetch, updateCached, useBackend, useQuery } from '../data/store'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
@@ -137,6 +137,13 @@ export function InboxScreen() {
   const hideList = canHideList && listHidden
   useShortcut('Mod b', () => setListHidden(!listHidden), canHideList)
 
+  // With the list hidden, the conversation's header steps through it instead (↑ ↓, like k j).
+  const openIndex = threads.findIndex((t) => t.id === threadId)
+  const listNav = {
+    prev: openIndex > 0 ? () => step(-1) : null,
+    next: openIndex >= 0 && openIndex < threads.length - 1 ? () => step(1) : null,
+  }
+
   const unread = (data ?? []).filter((t) => t.unread).length
   const showList = (!mobile || !threadId) && !hideList
   const showDetail = !mobile || !!threadId
@@ -148,7 +155,6 @@ export function InboxScreen() {
           <header className="list-pane__header">
             <div className="list-pane__title">
               <h1>{TITLES[box]}</h1>
-              {canHideList && <IconButton icon={SidebarIcon} label="Hide the list" shortcut="Mod b" onClick={() => setListHidden(true)} />}
               <IconButton icon={ComposeIcon} label="New message" shortcut="c" variant="round" onClick={() => compose.open()} />
             </div>
             <div className="search">
@@ -244,12 +250,12 @@ export function InboxScreen() {
         </section>
       )}
 
-      {showList && showDetail && <ResizeHandle width={listWidth} onChange={setListWidth} />}
+      {!mobile && <ListEdge width={listWidth} onChange={setListWidth} hidden={hideList} onToggle={canHideList ? setListHidden : undefined} />}
 
       {showDetail && (
         <section className="detail-pane" aria-label="Conversation">
           {threadId ? (
-            <ThreadView threadId={threadId} onBack={() => navigate(listUrl)} onGone={afterGone} onShowList={hideList ? () => setListHidden(false) : undefined} />
+            <ThreadView threadId={threadId} onBack={() => navigate(listUrl)} onGone={afterGone} nav={hideList ? listNav : undefined} />
           ) : (
             <EmptyState title={unread ? `${unread} unread in ${tag === 'all' ? TITLES[box].toLowerCase() : tag}` : 'No conversation selected'} icon={InboxIcon} art="inbox">
               Pick a conversation on the left, or press <kbd>j</kbd>. <kbd>?</kbd> shows every shortcut.

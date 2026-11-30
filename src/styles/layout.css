@@ -264,6 +264,19 @@
   min-width: 0;
 }
 
+/* Back arrow, then (list hidden) the arrows to the conversation above and below. */
+.hero__lead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+/* The chevron by a project's name that switches project (list hidden): close to the name. */
+.hero__switch {
+  margin-left: -8px;
+}
+
 /* One line; the full title is in its tooltip. */
 .hero__heading {
   font-size: var(--text-xl);

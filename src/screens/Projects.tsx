@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { AddToProjectIcon, FilterIcon, ProjectsIcon, SidebarIcon } from '../components/icons'
+import { AddToProjectIcon, FilterIcon, ProjectsIcon } from '../components/icons'
 import { Dialog, Menu, MenuHeading, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
 import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip, TagDot, TagDots } from '../components/ui'
-import { ResizeHandle, useListHidden, useListWidth } from '../components/ResizeHandle'
+import { ListEdge, useListHidden, useListWidth } from '../components/ResizeHandle'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { useShortcut } from '../lib/shortcuts'
 import { useIsMobile } from '../lib/hooks'
@@ -105,7 +105,6 @@ export function ProjectsScreen() {
                   </>
                 )}
               </Menu>
-              {canHideList && <IconButton icon={SidebarIcon} label="Hide the list" shortcut="Mod b" onClick={() => setListHidden(true)} />}
               <IconButton icon={AddToProjectIcon} label="New project" shortcut="c" variant="round" onClick={() => setCreating(true)} />
             </div>
           </header>
@@ -151,12 +150,13 @@ export function ProjectsScreen() {
         </section>
       )}
 
-      {showList && (!mobile || projectId) && <ResizeHandle width={listWidth} onChange={setListWidth} />}
+      {!mobile && <ListEdge width={listWidth} onChange={setListWidth} hidden={hideList} onToggle={canHideList ? setListHidden : undefined} />}
 
       {(!mobile || projectId) && (
         <section className="detail-pane" aria-label="Project">
           {projectId ? (
-            <ProjectDetail key={projectId} projectId={projectId} threadId={threadId} onBack={() => navigate(`/projects${query}`)} onShowList={hideList ? () => setListHidden(false) : undefined} />
+            <ProjectDetail key={projectId} projectId={projectId} threadId={threadId} onBack={() => navigate(`/projects${query}`)} switcher={hideList ? { projects, onPick: (id) => navigate(`/projects/${id}${query}`) } : undefined}
+            />
           ) : (
             <EmptyState title="Pick a project" icon={ProjectsIcon} art="project">
               Or start a new one. Add mail to a project from any conversation, with the{' '}

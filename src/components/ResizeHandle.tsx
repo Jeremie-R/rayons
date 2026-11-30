@@ -1,4 +1,5 @@
 import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { NextIcon, PrevIcon } from './icons'
 import { tooltip } from './ui'
 
 // The border between a list and what's open beside it can be dragged. The width is
@@ -59,7 +60,26 @@ export function useListHidden(screen: 'inbox' | 'projects') {
   return [hidden, setHidden] as const
 }
 
-export function ResizeHandle({ width, onChange }: { width: number; onChange: (width: number) => void }) {
+/**
+ * The line between a list and what's open beside it (desktop). Drag it to resize; the round
+ * button sitting on it, near the bottom, hides the list or brings it back. Hidden, the line
+ * stays at the left edge with only the button.
+ */
+export function ListEdge({ width, onChange, hidden = false, onToggle }: { width: number; onChange: (width: number) => void; hidden?: boolean; onToggle?: (hidden: boolean) => void }) {
+  const label = hidden ? 'Show the list' : 'Hide the list'
+  return (
+    <div className={`list-edge ${hidden ? 'is-collapsed' : ''}`}>
+      {!hidden && <ResizeHandle width={width} onChange={onChange} />}
+      {onToggle && (
+        <button type="button" className="list-edge__toggle" aria-label={label} aria-expanded={!hidden} onClick={() => onToggle(!hidden)} {...tooltip(label, 'Mod b')}>
+          {hidden ? <NextIcon size={16} /> : <PrevIcon size={16} />}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function ResizeHandle({ width, onChange }: { width: number; onChange: (width: number) => void }) {
   const [dragging, setDragging] = useState(false)
 
   const start = (event: PointerEvent<HTMLDivElement>) => {

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import connectorDot from '../assets/event-connector.svg'
 import { EventArt } from '../calendar/EventArt'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
-import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, CloseIcon, EditIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, SidebarIcon, TagIcon, TrashIcon } from '../components/icons'
+import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, ChevronDownIcon, CloseIcon, EditIcon, FolderIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, TagIcon, TrashIcon } from '../components/icons'
 import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
 import { TagPicker } from '../components/pickers'
 import { Editor } from '../components/Editor'
@@ -19,15 +19,18 @@ import { errorText } from '../mail/actions'
 import { ThreadList } from '../mail/ThreadList'
 import { ThreadView } from '../mail/ThreadView'
 
-export function ProjectDetail({ projectId, threadId, onBack, onShowList }: { projectId: string; threadId?: string; onBack: () => void; onShowList?: () => void }) {
+/** With the list hidden, a chevron by the name switches to another project of that list. */
+type Switcher = { projects: Project[]; onPick: (projectId: string) => void }
+
+export function ProjectDetail({ projectId, threadId, onBack, switcher }: { projectId: string; threadId?: string; onBack: () => void; switcher?: Switcher }) {
   const backend = useBackend()
   const { data: project, error, reload } = useQuery(keys.project(projectId), () => backend.getProject(projectId))
   if (error && !project) return <ErrorNote error={error} onRetry={reload} />
   if (!project) return <Loading label="Loading project" />
-  return <LoadedProject project={project} threadId={threadId} onBack={onBack} onShowList={onShowList} />
+  return <LoadedProject project={project} threadId={threadId} onBack={onBack} switcher={switcher} />
 }
 
-function LoadedProject({ project, threadId, onBack, onShowList }: { project: Project; threadId?: string; onBack: () => void; onShowList?: () => void }) {
+function LoadedProject({ project, threadId, onBack, switcher }: { project: Project; threadId?: string; onBack: () => void; switcher?: Switcher }) {
   const backend = useBackend()
   const notify = useFeedback()
   const navigate = useNavigate()
@@ -99,11 +102,7 @@ function LoadedProject({ project, threadId, onBack, onShowList }: { project: Pro
     <article className="project" aria-label={project.name}>
       <header className="hero" ref={hero}>
         <div className="hero__title">
-          {onShowList ? (
-            <IconButton icon={SidebarIcon} label="Show the list" shortcut="Mod b" size={24} onClick={onShowList} className="hero__back" />
-          ) : (
-            <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />
-          )}
+          <IconButton icon={BackIcon} label="Back to projects" size={24} onClick={onBack} className="hero__back" />
           {renaming ? (
             <input
               className="hero__rename"
@@ -124,6 +123,27 @@ function LoadedProject({ project, threadId, onBack, onShowList }: { project: Pro
             <h1 className="hero__heading" onDoubleClick={() => setRenaming(true)}>
               {project.name}
             </h1>
+          )}
+          {switcher && !renaming && (
+            <Menu label="Switch project" align="start" trigger={(props) => <IconButton {...props} icon={ChevronDownIcon} label="Switch project" size={20} className="hero__switch" />}>
+              {(close) => (
+                <>
+                  {switcher.projects.map((p) => (
+                    <MenuItem
+                      key={p.id}
+                      icon={FolderIcon}
+                      checked={p.id === project.id}
+                      onSelect={() => {
+                        close()
+                        if (p.id !== project.id) switcher.onPick(p.id)
+                      }}
+                    >
+                      {p.name}
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </Menu>
           )}
         </div>
         <div className="hero__actions">

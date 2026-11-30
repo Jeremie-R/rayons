@@ -890,12 +890,47 @@ select.field__input {
 
 /* The resizable border between a list and the open item ------------------------------------ */
 
-.resize-handle {
+/* The line between a list and what's beside it: a resize handle and a hide/show button. */
+.list-edge {
   position: relative;
   flex: 0 0 0;
   z-index: 5;
   margin-left: -1px;
+}
+
+.resize-handle {
+  position: absolute;
+  inset: 0;
   outline: none;
+}
+
+/* Round, on the line, near the bottom: half over the list, half over what's open. */
+.list-edge__toggle {
+  position: absolute;
+  bottom: 24px;
+  /* Centred on the 1px line. */
+  left: 0.5px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  color: var(--ink-muted);
+  transform: translateX(-50%);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.list-edge__toggle:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.list-edge__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .resize-handle::before {
