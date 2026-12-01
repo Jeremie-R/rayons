@@ -17,6 +17,26 @@ const DESKTOP_VIEWS: View[] = ['schedule', 'day', 'week', 'month', 'year']
 const MOBILE_VIEWS: View[] = ['schedule', 'day', 'week', 'month']
 const HIDDEN_CALENDARS_KEY = 'rayons:hidden-calendars'
 
+// The calendar opens in the view you last picked (on this device; phones and desktop apart, as
+// the phone has no year view). Week until you pick one.
+const viewKey = (mobile: boolean) => `rayons:calendar-view:${mobile ? 'phone' : 'desktop'}`
+function lastView(mobile: boolean, views: View[]): View {
+  try {
+    const saved = localStorage.getItem(viewKey(mobile)) as View | null
+    if (saved && views.includes(saved)) return saved
+  } catch {
+    // No storage: the default.
+  }
+  return 'week'
+}
+function rememberView(mobile: boolean, view: View) {
+  try {
+    localStorage.setItem(viewKey(mobile), view)
+  } catch {
+    // Remembered for this visit only (the address keeps it).
+  }
+}
+
 function readHidden(): string[] {
   try {
     return JSON.parse(localStorage.getItem(HIDDEN_CALENDARS_KEY) ?? '[]')
@@ -66,7 +86,7 @@ export function CalendarScreen() {
   const [params, setParams] = useSearchParams()
   const views = mobile ? MOBILE_VIEWS : DESKTOP_VIEWS
   const requested = params.get('view') as View | null
-  const view: View = requested && views.includes(requested) ? requested : mobile ? 'day' : 'week'
+  const view: View = requested && views.includes(requested) ? requested : lastView(mobile, views)
   const cursor = params.get('date') ? parseDate(params.get('date')!) : startOfDay(new Date())
   const [scheduleDays, setScheduleDays] = useState(30)
   const [editing, setEditingState] = useState<EventEditing | null>(null)
@@ -87,6 +107,11 @@ export function CalendarScreen() {
   const [search, setSearch] = useState('')
   const [hidden, setHidden] = useState<string[]>(readHidden)
 
+  /** A view picked on purpose (the switch, a key), remembered for next time; not a tap on a day. */
+  const choose = (next: View) => {
+    rememberView(mobile, next)
+    go({ view: next })
+  }
   const go = (next: { view?: View; date?: Date }) =>
     setParams(
       (current) => {
@@ -152,11 +177,11 @@ export function CalendarScreen() {
   useShortcut('k', () => step(-1))
   useShortcut('ArrowRight', () => step(1))
   useShortcut('ArrowLeft', () => step(-1))
-  useShortcut('a', () => go({ view: 'schedule' }))
-  useShortcut('d', () => go({ view: 'day' }))
-  useShortcut('w', () => go({ view: 'week' }))
-  useShortcut('m', () => go({ view: 'month' }))
-  useShortcut('y', () => go({ view: 'year' }), !mobile)
+  useShortcut('a', () => choose('schedule'))
+  useShortcut('d', () => choose('day'))
+  useShortcut('w', () => choose('week'))
+  useShortcut('m', () => choose('month'))
+  useShortcut('y', () => choose('year'), !mobile)
   useShortcut('/', () => setSearching(true))
 
   const label = (() => {
@@ -215,7 +240,7 @@ export function CalendarScreen() {
       <span className="today-badge__day">{now.getDate()}</span>
     </button>
   )
-  const viewSwitch = <Segmented label="View" options={views.map((v) => ({ value: v, label: v }))} value={view} onChange={(v) => go({ view: v })} />
+  const viewSwitch = <Segmented label="View" options={views.map((v) => ({ value: v, label: v }))} value={view} onChange={choose} />
   const toolButtons = (
     <>
       {searching ? (
