@@ -8,9 +8,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "android": "vite build && bun --bun x cap sync android && cd android && JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew assembleDebug -q && mkdir -p ../builds && cp app/build/outputs/apk/debug/app-debug.apk ../builds/Rayons-$npm_package_version.apk"
   },
   "dependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.0.0",
     "@supabase/supabase-js": "^2.80.0",
     "@tiptap/extension-image": "3.33.1",
     "@tiptap/extensions": "3.33.1",
@@ -24,6 +28,8 @@
     "react-router": "^8.4.0"
   },
   "devDependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/cli": "9.0.0",
     "@types/node": "^22",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

@@ -1,6 +1,6 @@
 import { encrypt } from '../../server/crypto.js'
 import { exchangeCode, REQUIRED_SCOPES } from '../../server/google.js'
-import { env, handle, HttpError, json, readJson } from '../../server/http.js'
+import { APP_ORIGIN, env, handle, HttpError, json, preflight, readJson } from '../../server/http.js'
 import { adminClient, optionalUser, publicClient } from '../../server/supabase.js'
 
 // Finishes "Continue with Google". The browser sends the one-time code Google gave it; we
@@ -24,12 +24,17 @@ interface IdClaims {
   exp: number
 }
 
+export const OPTIONS = preflight
+
 export function POST(request: Request) {
   return handle(request, async () => {
     const { code, codeVerifier, redirectUri } = await readJson<Body>(request)
     if (!code || !codeVerifier || !redirectUri) throw new HttpError(400, 'bad_request', 'Missing sign-in details.')
+    // The reply must come back to the site that asked for it, or (the Android app) to this site.
     const origin = request.headers.get('origin')
-    if (origin && new URL(redirectUri).origin !== origin) throw new HttpError(400, 'bad_request', 'Sign-in came back to the wrong site.')
+    const replyOrigin = new URL(redirectUri).origin
+    const fromApp = origin === APP_ORIGIN && replyOrigin === new URL(request.url).origin
+    if (origin && replyOrigin !== origin && !fromApp) throw new HttpError(400, 'bad_request', 'Sign-in came back to the wrong site.')
 
     const tokens = await exchangeCode(code, codeVerifier, redirectUri)
     if (!tokens.id_token) throw new HttpError(400, 'google_refused', 'Google did not say who you are. Please try again.')

@@ -15,6 +15,34 @@ export class HttpError extends Error {
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 
+/**
+ * The Android app runs the web app from https://localhost and calls these functions across
+ * origins. Answers carry the CORS headers for it; `preflight` answers the browser's check first.
+ * (Requests are authorised by their bearer token, never by cookies.)
+ */
+export const APP_ORIGIN = 'https://localhost'
+
+function allowApp(request: Request, response: Response) {
+  if (request.headers.get('origin') !== APP_ORIGIN) return response
+  response.headers.set('Access-Control-Allow-Origin', APP_ORIGIN)
+  response.headers.set('Vary', 'Origin')
+  return response
+}
+
+export function preflight(request: Request) {
+  if (request.headers.get('origin') !== APP_ORIGIN) return new Response(null, { status: 403 })
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': APP_ORIGIN,
+      'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Max-Age': '86400',
+      Vary: 'Origin',
+    },
+  })
+}
+
 /** Turns thrown errors into JSON answers the app understands: { error, message }, and adds Server-Timing. */
 export function handle(request: Request, run: (request: Request) => Promise<Response>) {
   return withTiming(async () => {
@@ -30,7 +58,7 @@ export function handle(request: Request, run: (request: Request) => Promise<Resp
       }
     }
     response.headers.set('Server-Timing', timingHeader(performance.now() - start))
-    return response
+    return allowApp(request, response)
   })
 }
 

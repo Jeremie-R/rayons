@@ -1,9 +1,11 @@
 import { decrypt } from '../../server/crypto.js'
-import { handle, json } from '../../server/http.js'
+import { handle, json, preflight } from '../../server/http.js'
 import { adminClient, requireUser } from '../../server/supabase.js'
 
 // Forgets the Google connection: asks Google to revoke the token, then deletes it here.
 // Projects, notes and files stay; mail and events were always in Google.
+
+export const OPTIONS = preflight
 
 export function POST(request: Request) {
   return handle(request, async () => {

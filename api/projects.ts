@@ -1,7 +1,7 @@
 import type { TagId } from '../src/lib/types.js'
 import * as calendar from '../server/calendar.js'
 import { accountFor, googleClient } from '../server/google.js'
-import { handle, HttpError, json, readJson } from '../server/http.js'
+import { handle, HttpError, json, preflight, readJson } from '../server/http.js'
 import * as mail from '../server/mail.js'
 import { refreshProjects } from '../server/projects.js'
 import { adminClient, requireUser } from '../server/supabase.js'
@@ -19,6 +19,8 @@ type Body =
 
 const UUID = /^[0-9a-f-]{36}$/
 const TAGS: TagId[] = ['pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky']
+
+export const OPTIONS = preflight
 
 export function POST(request: Request) {
   return handle(request, async () => {

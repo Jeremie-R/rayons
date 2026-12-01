@@ -8,3 +8,6 @@ dist
 !.env.example
 .vercel
 supabase/.temp
+
+# Android builds (bun run android): the APK lands in builds/
+builds

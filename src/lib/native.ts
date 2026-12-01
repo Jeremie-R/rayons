@@ -1,0 +1,27 @@
+import { Capacitor, registerPlugin } from '@capacitor/core'
+
+// The Android app (Capacitor) runs this same web app from files inside the app, at
+// https://localhost. Its api/ calls and Google's sign-in replies still go to the website.
+
+export const isNative = Capacitor.isNativePlatform()
+
+/** The website. Google sends sign-in replies here; the app opens them (Android App Link). */
+export const PUBLIC_ORIGIN = 'https://rayons.app.roberrini.com'
+
+/** The app's package on Android, for handing a sign-in reply back to it from a browser. */
+export const ANDROID_PACKAGE = 'com.roberrini.rayons'
+
+/** An address on our server: relative on the web, the website's in the app. */
+export const serverUrl = (path: string) => `${isNative ? PUBLIC_ORIGIN : ''}${path}`
+
+/** The home-screen widgets (android/…/WidgetsPlugin.java): a device key so they can ask the server on their own. */
+interface WidgetsPlugin {
+  hasDevice(options: { userId: string }): Promise<{ value: boolean }>
+  setDevice(options: { token: string; api: string; userId: string }): Promise<void>
+  /** Forgets the key (signing out) and returns it, so the server can forget it too. */
+  clear(): Promise<{ token: string | null }>
+  /** Fetches fresh numbers for the widgets now. */
+  refresh(): Promise<void>
+}
+
+export const Widgets = registerPlugin<WidgetsPlugin>('RayonsWidgets')

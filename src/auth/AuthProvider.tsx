@@ -3,6 +3,7 @@ import type { Backend } from '../data/backend'
 import { liveConfig } from '../data/config'
 import { createDemoBackend, resetDemo } from '../data/demoBackend'
 import { clearPersistedCache } from '../data/store'
+import { isNative, PUBLIC_ORIGIN, Widgets } from '../lib/native'
 import type { Account } from '../lib/types'
 
 type CloudModule = typeof import('./cloud')
@@ -90,9 +91,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') void resolve(session)
       })
       const offReconnect = mod.onReconnectNeeded(() => setReconnectNeeded(true))
+      const offNative = isNative ? await listenToAndroid(mod, (message) => setSignInError(message)) : () => {}
       unsubscribe = () => {
         listener.subscription.unsubscribe()
         offReconnect()
+        offNative()
       }
     })
     return () => {
@@ -158,8 +161,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setDemoGeneration((n) => n + 1)
   }, [])
 
+  // The app's home-screen widgets get a key of their own to ask the server for the unread count
+  // and today's events (api/widget), so they work while the app is closed.
+  useEffect(() => {
+    if (!isNative || !cloud || !userId) return
+    void (async () => {
+      const { value } = await Widgets.hasDevice({ userId })
+      if (value) return Widgets.refresh()
+      const { token } = await cloud.api<{ token: string }>('widget', { action: 'register' })
+      await Widgets.setDevice({ token, api: PUBLIC_ORIGIN, userId })
+    })().catch((error) => console.warn('Widgets not set up', error))
+  }, [cloud, userId])
+
   const signOut = useCallback(async () => {
     clearPersistedCache()
+    if (isNative && cloud) {
+      const { token } = await Widgets.clear().catch(() => ({ token: null }))
+      if (token) await cloud.api('widget', { action: 'unregister', token }).catch(() => undefined)
+    }
     if (cloud) await cloud.supabase().auth.signOut()
     setReconnectNeeded(false)
     setState({ status: 'signedOut' })
@@ -190,4 +209,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
+}
+
+/** Goes to a page of the app, as a link would. */
+function goTo(path: string) {
+  history.pushState(null, '', path)
+  dispatchEvent(new PopStateEvent('popstate'))
+}
+
+/**
+ * The Android app is opened with an address: Google's sign-in reply (from the Chrome tab), or a
+ * page a widget points at (/inbox, /calendar). Also refreshes the widgets when the app goes to
+ * the background, so they show what was just read or archived.
+ */
+async function listenToAndroid(mod: CloudModule, onError: (message: string) => void) {
+  const { App } = await import('@capacitor/app')
+  const open = async (url: string) => {
+    const target = new URL(url)
+    if (target.origin !== PUBLIC_ORIGIN) return
+    if (target.pathname === mod.CALLBACK_PATH) {
+      try {
+        const next = await mod.finishGoogleSignIn(url)
+        if (next) goTo(next)
+      } catch (error) {
+        onError(error instanceof Error ? error.message : 'Could not sign in.')
+      }
+      return
+    }
+    goTo(target.pathname + target.search)
+  }
+  const opened = await App.addListener('appUrlOpen', ({ url }) => void open(url))
+  const paused = await App.addListener('pause', () => void Widgets.refresh().catch(() => undefined))
+  const launch = await App.getLaunchUrl()
+  if (launch?.url) await open(launch.url)
+  return () => {
+    void opened.remove()
+    void paused.remove()
+  }
 }

@@ -691,12 +691,14 @@
     height: auto;
     border: 0;
     border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: var(--safe-bottom);
     z-index: 65;
   }
 
   .compose-panel.is-folded {
     inset: auto 8px calc(var(--tabbar) + 20px + var(--safe-bottom)) 8px;
+    padding-top: 0;
     border-top: 1px solid var(--line);
   }
 }

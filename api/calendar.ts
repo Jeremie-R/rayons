@@ -1,7 +1,7 @@
 import type { EventDraft } from '../src/lib/types.js'
 import * as calendar from '../server/calendar.js'
 import { accountFor, googleClient } from '../server/google.js'
-import { handle, HttpError, json, readJson } from '../server/http.js'
+import { handle, HttpError, json, preflight, readJson } from '../server/http.js'
 import { touchProjects } from '../server/projects.js'
 import { requireUser } from '../server/supabase.js'
 
@@ -22,6 +22,8 @@ const validZone = (zone?: string) => {
     return undefined
   }
 }
+
+export const OPTIONS = preflight
 
 export function POST(request: Request) {
   return handle(request, async () => {

@@ -1,4 +1,6 @@
+import { SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
+import { isNative } from './native'
 
 // Light, dark, or following the system. The choice is kept on this device; index.html applies
 // it before the first paint so the page never flashes the wrong colours.
@@ -26,6 +28,8 @@ function apply() {
   document.documentElement.dataset.theme = resolved
   document.documentElement.style.colorScheme = resolved
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#17151c' : '#ffffff')
+  // In the app, the status and navigation bar icons follow the theme (light icons on dark).
+  if (isNative) void SystemBars.setStyle({ style: resolved === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined)
   for (const listener of listeners) listener()
 }
 

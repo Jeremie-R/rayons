@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_unread_bg">@android:color/system_accent1_100</color>
+    <color name="widget_unread_shape">@android:color/system_accent1_200</color>
+    <color name="widget_unread_accent">@android:color/system_accent1_700</color>
+    <color name="widget_unread_on">@android:color/system_accent1_900</color>
+    <color name="widget_unread_muted">@android:color/system_accent1_700</color>
+    <color name="widget_today_bg">@android:color/system_accent3_100</color>
+    <color name="widget_today_shape">@android:color/system_accent3_200</color>
+    <color name="widget_today_accent">@android:color/system_accent3_700</color>
+    <color name="widget_today_on">@android:color/system_accent3_900</color>
+    <color name="widget_today_muted">@android:color/system_accent3_700</color>
+    <color name="splash_background">#FFFFFF</color>
+</resources>

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.roberrini.rayons",
+      "sha256_cert_fingerprints": ["20:C8:7F:0F:29:08:34:7D:CB:72:E9:C0:4F:86:8D:88:93:5C:21:48:B4:69:FA:6C:FE:36:86:BD:B6:FC:97:5F"]
+    }
+  }
+]

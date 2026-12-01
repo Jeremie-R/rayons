@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rayons</string>
+    <string name="title_activity_main">Rayons</string>
+    <string name="package_name">com.roberrini.rayons</string>
+    <string name="custom_url_scheme">com.roberrini.rayons</string>
+    <string name="widget_unread_label">Unread mail</string>
+    <string name="widget_unread_description">How many conversations in your inbox are unread.</string>
+    <string name="widget_today_label">Today</string>
+    <string name="widget_today_description">Today’s date and your next event.</string>
+</resources>

@@ -87,7 +87,7 @@ export function TagDots({ tags }: { tags: TagId[] }) {
 export function Avatar({ person, self, photo }: { person: Person; self?: boolean; photo?: string | null }) {
   const letter = (person.name || person.email).trim().charAt(0).toUpperCase() || '?'
   const src = photo ?? (self ? null : pictureFor(person.email))
-  const logo = !!src?.startsWith('/api/logo')
+  const logo = !!src?.includes('/api/logo')
   const [shown, setShown] = useState<{ src: string; fill: string | null } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const ready = !!src && shown?.src === src

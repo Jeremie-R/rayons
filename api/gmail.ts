@@ -1,6 +1,6 @@
 import type { Draft, TagId, ThreadQuery } from '../src/lib/types.js'
 import { accountFor, GMAIL, googleClient } from '../server/google.js'
-import { handle, HttpError, json, readJson } from '../server/http.js'
+import { handle, HttpError, json, preflight, readJson } from '../server/http.js'
 import * as calendar from '../server/calendar.js'
 import * as mail from '../server/mail.js'
 import { touchProjects } from '../server/projects.js'
@@ -20,6 +20,8 @@ type Body =
   | { action: 'attachment'; messageId: string; attachmentId: string; mimeType: string }
 
 const ID = /^[A-Za-z0-9_-]{1,200}$/
+
+export const OPTIONS = preflight
 
 export function POST(request: Request) {
   return handle(request, async () => {
