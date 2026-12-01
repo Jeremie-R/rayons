@@ -65,7 +65,9 @@ export interface Backend {
   listProjects(): Promise<Project[]>
   getProject(id: string): Promise<Project>
   createProject(name: string, options?: { tag?: Tag }): Promise<Project>
-  updateProject(id: string, patch: { name?: string; notes?: string; tag?: Tag }): Promise<void>
+  updateProject(id: string, patch: { name?: string; notes?: string }): Promise<void>
+  /** A project and everything in it share one tag: sets the project's and gives it to all its mail and events. */
+  setProjectTag(id: string, tag: Tag): Promise<void>
   /** Archiving a project also archives its mail; un-archiving leaves the mail where it is. */
   setProjectArchived(id: string, archived: boolean): Promise<void>
   deleteProject(id: string): Promise<void>

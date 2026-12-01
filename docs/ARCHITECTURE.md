@@ -11,9 +11,16 @@
 | Tag | fixed set | admin, event, buy, knowledge; none = "other" | threads, events and projects |
 | Contact | Supabase | name, address, photo, how often you wrote to / heard from them | suggestions in To, Cc, Bcc |
 
-A project has its own tag, chosen by hand, which gives it its colour. The tags of its threads and
-events also roll up onto it (`tags`, never set by hand): the list shows both, own tag first, and
-the tag filter matches either.
+A project and everything in it share one tag (`src/lib/linking.ts`):
+- The project leads: a thread or event that joins a tagged project takes its tag (an event also
+  loses a colour of its own).
+- Something tagged joining an untagged project gives the project its tag, and so the rest.
+- Re-tagging anything in a project re-tags the project and everything in it; so does changing the
+  project's own tag. The server does this in one call (`api/projects` `setTag`), changing only
+  the threads and events that differ.
+- When that would change other things' tags, or override a tag you picked, the app asks first.
+The rolled-up `tags` (from what's in it, never set by hand) still show in the list after the
+project's own, since older projects may still hold mixed tags until something changes.
 
 An event's colour is one of four the tags don't use (yellow, red, purple, light blue). It is
 Google Calendar's own event colour (`colorId`), so it looks the same there; a colour picked in

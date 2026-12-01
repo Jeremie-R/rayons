@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { ClockIcon, CloseIcon, EditIcon, FolderIcon, LinkIcon, LocationIcon, MailIcon, NotesIcon, TrashIcon } from '../components/icons'
 import { DateField, Select, TimeField } from '../components/fields'
-import { Dialog, useFeedback } from '../components/overlays'
+import { useConfirm, useFeedback } from '../components/overlays'
+import { Dialog } from '../components/overlays'
 import { ColourSwatches } from '../components/pickers'
 import { Button, IconButton, TagChip, tooltip } from '../components/ui'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { addDays, dateKey, parseDate, toLocalIso } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
 import { htmlToText } from '../lib/html'
+import { planJoin, planRetag, question } from '../lib/linking'
 import { projectTag } from '../lib/tags'
 import { ART_LABELS, ART_THEMES, ArtFor, artFor, EventArt } from './EventArt'
 import { useShortcut } from '../lib/shortcuts'
@@ -319,7 +321,7 @@ function EventPopover({ anchor, title, width: wanted, onClose, children }: { anc
     // A click elsewhere closes it, unless something was typed (then Cancel or Save).
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Element
-      if (panel.current?.contains(target) || target.closest?.('.menu, .tooltip')) return
+      if (panel.current?.contains(target) || target.closest?.('.menu, .tooltip, dialog')) return
       if (!dirty.current) onClose()
       else panel.current?.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], 220)
     }
@@ -357,6 +359,7 @@ function EventPopover({ anchor, title, width: wanted, onClose, children }: { anc
 function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEditing; onClose: () => void; wide?: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const backend = useBackend()
   const notify = useFeedback()
+  const askFirst = useConfirm()
   const original = editing.mode === 'edit' ? editing.event : null
   const [initial] = useState<Form>(() => toForm(editing.mode === 'edit' ? editing.event : editing.draft))
   const [form, setForm] = useState<Form>(initial)
@@ -379,18 +382,37 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
       setProblem(draft)
       return
     }
+    // Everything in a project shares its tag (lib/linking): joining one takes its tag, or gives
+    // it this one; re-tagging an event in one re-tags the project.
+    const inProject = projects?.find((p) => p.id === form.projectId) ?? null
+    let projectTag: { id: string; tag: Tag } | null = null
+    if (inProject) {
+      const joining = form.projectId !== (original?.projectId ?? null)
+      const plan = joining ? planJoin(inProject, form.tag, !!form.colour) : planRetag(inProject, initial.tag, form.tag)
+      const ownTag = joining ? form.tag : initial.tag
+      if (plan.kind !== 'plain' && plan.ask && !(await askFirst(question(plan, inProject, 'This event', ownTag, joining && !!form.colour)))) return
+      if (plan.kind === 'item') {
+        draft.tag = plan.tag
+        draft.colour = null
+      }
+      if (plan.kind === 'project') projectTag = { id: inProject.id, tag: plan.tag }
+    }
     setBusy(true)
     try {
       if (original) {
         const { calendarId: _, ...patch } = draft
         // Only send a colour that changed: one picked in Google that Rayons doesn't show stays.
-        if (form.colour === initial.colour) delete patch.colour
+        if (form.colour === initial.colour && draft.colour === form.colour) delete patch.colour
         await backend.updateEvent(
           original.id,
           readOnly ? { tag: draft.tag, projectId: draft.projectId, threadId: draft.threadId, art: draft.art, ...('colour' in patch ? { colour: patch.colour } : {}) } : patch,
         )
       } else {
         await backend.createEvent(draft)
+      }
+      if (projectTag) {
+        await backend.setProjectTag(projectTag.id, projectTag.tag)
+        invalidate(keys.threads, 'thread:')
       }
       refresh()
       notify(original ? 'Event saved' : 'Event added')
@@ -536,7 +558,11 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
         <Select
           label="Project"
           value={form.projectId ?? ''}
-          onChange={(projectId) => set('projectId', projectId || null)}
+          onChange={(projectId) => {
+            // A tagged project's tag (and colour) comes with it, so you see it before saving.
+            const chosen = projects?.find((p) => p.id === projectId)
+            setForm((f) => ({ ...f, projectId: projectId || null, ...(chosen?.tag ? { tag: chosen.tag, colour: null } : {}) }))
+          }}
           options={[
             { value: '', label: 'No project' },
             ...projectOptions.map((p) => ({ value: p.id, label: p.name, hint: p.status === 'archived' ? 'Archived' : undefined, icon: <FolderIcon size={16} /> })),

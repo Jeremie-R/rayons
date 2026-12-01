@@ -1,3 +1,5 @@
+import type { TagId } from '../src/lib/types.js'
+import * as calendar from '../server/calendar.js'
 import { accountFor, googleClient } from '../server/google.js'
 import { handle, HttpError, json, readJson } from '../server/http.js'
 import * as mail from '../server/mail.js'
@@ -13,8 +15,10 @@ type Body =
   | { action: 'delete'; projectId: string }
   | { action: 'refresh'; projectIds?: string[] }
   | { action: 'attachments'; projectId: string }
+  | { action: 'setTag'; projectId: string; tag: TagId | null }
 
 const UUID = /^[0-9a-f-]{36}$/
+const TAGS: TagId[] = ['admin', 'event', 'buy', 'knowledge']
 
 export function POST(request: Request) {
   return handle(request, async () => {
@@ -44,6 +48,16 @@ export function POST(request: Request) {
       case 'refresh':
         await refreshProjects(google, user.id, body.projectIds?.filter((id) => UUID.test(id)))
         return json({})
+      case 'setTag': {
+        // A project and everything in it share one tag: the project's, set here.
+        const tag = TAGS.includes(body.tag as TagId) ? body.tag : null
+        const project = await mail.projectOf(user.id, body.projectId)
+        const { error } = await adminClient().from('projects').update({ tag }).eq('id', project.id).eq('user_id', user.id)
+        if (error) throw error
+        const [threads, events] = await Promise.all([mail.setProjectMailTag(google, project, tag), calendar.setProjectEventTag(google, project.id, tag)])
+        await refreshProjects(google, user.id, [project.id])
+        return json({ threads, events })
+      }
       case 'attachments':
         return json(await mail.projectAttachments(google, await mail.projectOf(user.id, body.projectId)))
       default:

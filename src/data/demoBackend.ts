@@ -403,6 +403,17 @@ export function createDemoBackend(): Backend {
       return done(undefined)
     },
 
+    async setProjectTag(id, tag) {
+      findProject(id).tag = tag
+      for (const thread of data.threads) if (thread.projectId === id) thread.tag = tag
+      for (const event of data.events) {
+        if (event.projectId !== id) continue
+        event.tag = tag
+        delete event.colour
+      }
+      return done(undefined)
+    },
+
     async setProjectArchived(id, archived) {
       const project = findProject(id)
       project.status = archived ? 'archived' : 'active'

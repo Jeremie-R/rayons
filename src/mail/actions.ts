@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
-import { useFeedback } from '../components/overlays'
+import { useConfirm, useFeedback } from '../components/overlays'
 import { invalidate, keys, updateCached, useBackend } from '../data/store'
+import { planJoin, planRetag, question } from '../lib/linking'
+import { tagLabel } from '../lib/tags'
 import type { Project, Tag, ThreadSummary } from '../lib/types'
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong. Please try again.')
@@ -20,6 +22,7 @@ const refreshListsSoon = () => {
 export function useMailActions() {
   const backend = useBackend()
   const notify = useFeedback()
+  const confirm = useConfirm()
 
   return useMemo(() => {
     // The conversation itself is read again now (one call); lists a little later.
@@ -36,6 +39,15 @@ export function useMailActions() {
         if (!everywhere && key.includes('"projectId"')) return list
         return list.filter((t) => t.id !== id)
       })
+
+    // Everything in a project shares its tag: its rows change at once, everything reloads.
+    const patchProject = (projectId: string, tag: Tag) =>
+      updateCached<ThreadSummary[] | ThreadSummary>(keys.threads, (list) => (Array.isArray(list) ? list.map((t) => (t.projectId === projectId ? { ...t, tag } : t)) : list))
+    const tagProject = async (project: Pick<Project, 'id'>, tag: Tag) => {
+      patchProject(project.id, tag)
+      await backend.setProjectTag(project.id, tag)
+      invalidate('thread:', keys.events, keys.projects)
+    }
 
     async function run(threadId: string, task: () => Promise<unknown>, message?: string, undo?: () => Promise<unknown>) {
       const refresh = refreshFor(threadId)
@@ -54,17 +66,38 @@ export function useMailActions() {
     }
 
     return {
-      setTag(thread: ThreadSummary, tag: Tag) {
+      async setTag(thread: ThreadSummary, tag: Tag) {
+        // In a project, the tag is the project's: re-tagging one re-tags them all.
+        const project = thread.projectId ? await backend.getProject(thread.projectId).catch(() => null) : null
+        const plan = project ? planRetag(project, thread.tag, tag) : { kind: 'plain' as const }
+        if (project && plan.kind === 'project') {
+          if (plan.ask && !(await confirm(question(plan, project, 'This conversation', thread.tag)))) return false
+          return run(thread.id, () => tagProject(project, tag), `${project.name}: everything tagged ${tagLabel(tag)}`)
+        }
         patchLists(thread.id, { tag })
         return run(thread.id, () => backend.setThreadTag(thread.id, tag))
       },
-      setProject(thread: ThreadSummary, projectId: string | null, project?: Project) {
+      async setProject(thread: ThreadSummary, projectId: string | null, project?: Project) {
+        const target = projectId ? (project ?? (await backend.getProject(projectId).catch(() => null))) : null
+        // Joining a project: it takes the project's tag, or gives the project its own.
+        const plan = target ? planJoin(target, thread.tag) : { kind: 'plain' as const }
+        if (target && plan.kind !== 'plain' && plan.ask && !(await confirm(question(plan, target, 'This conversation', thread.tag)))) return false
+        const retagged = plan.kind !== 'plain'
         return run(
           thread.id,
-          // Linked events follow the mail, so calendars refresh too.
-          () => backend.setThreadProject(thread.id, projectId).then(() => invalidate(keys.events)),
-          projectId ? `Added to ${project?.name ?? 'project'}` : 'Removed from project',
-          () => backend.setThreadProject(thread.id, thread.projectId),
+          async () => {
+            await backend.setThreadProject(thread.id, projectId)
+            // Either way the whole project is aligned, events that followed the mail included.
+            if (target && plan.kind !== 'plain') {
+              patchLists(thread.id, { tag: plan.tag })
+              await tagProject(target, plan.tag)
+            }
+            // Linked events follow the mail, so calendars refresh too.
+            invalidate(keys.events)
+          },
+          projectId ? `Added to ${target?.name ?? 'project'}${plan.kind !== 'plain' ? `, tagged ${tagLabel(plan.tag)}` : ''}` : 'Removed from project',
+          // Undo takes it out again; a tag it took stays.
+          retagged ? undefined : () => backend.setThreadProject(thread.id, thread.projectId),
         )
       },
       setRead(thread: ThreadSummary, read: boolean) {
@@ -100,5 +133,5 @@ export function useMailActions() {
         }
       },
     }
-  }, [backend, notify])
+  }, [backend, notify, confirm])
 }

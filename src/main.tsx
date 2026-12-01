@@ -13,15 +13,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { FeedbackProvider } from './components/overlays'
+import { ConfirmProvider, FeedbackProvider } from './components/overlays'
 import { Tooltips } from './components/Tooltips'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <FeedbackProvider>
-        <App />
-        <Tooltips />
+        <ConfirmProvider>
+          <App />
+          <Tooltips />
+        </ConfirmProvider>
       </FeedbackProvider>
     </AuthProvider>
   </StrictMode>,

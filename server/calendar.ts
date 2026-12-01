@@ -178,6 +178,19 @@ export async function followThreadProject(google: Google, threadId: string, proj
   return moving.map((event) => event.projectId).filter((id): id is string => !!id)
 }
 
+/**
+ * Gives a project's events (two years back and ahead) the project's tag, and drops a colour
+ * picked for one of them: in a project, the project's colour wins. Returns how many changed.
+ */
+export async function setProjectEventTag(google: Google, projectId: string, tag: TagId | null) {
+  const now = Date.now()
+  const year = 365 * 86_400_000
+  const events = await listEvents(google, new Date(now - 2 * year).toISOString(), new Date(now + 2 * year).toISOString(), { projectId })
+  const changing = events.filter((event) => event.tag !== tag || event.colour)
+  await inParallel(changing, 3, (event) => updateEvent(google, event.id, { tag, ...(event.colour ? { colour: null } : {}) }))
+  return changing.length
+}
+
 /** Tags used by a project's events (two years back and ahead). */
 export async function projectEventTags(google: Google, projectId: string) {
   const now = Date.now()

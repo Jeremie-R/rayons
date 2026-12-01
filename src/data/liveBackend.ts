@@ -281,6 +281,9 @@ export function createLiveBackend(userId: string, account: Account): Backend {
       unwrap(await db.from('projects').update(patch).eq('id', id).select('id'))
       if (patch.name !== undefined) await api('projects', { action: 'renamed', projectId: id })
     },
+    async setProjectTag(id, tag) {
+      await patiently(() => api('projects', { action: 'setTag', projectId: id, tag }))
+    },
     async setProjectArchived(id, archived) {
       unwrap(await db.from('projects').update({ status: archived ? 'archived' : 'active', archived_at: archived ? new Date().toISOString() : null }).eq('id', id).select('id'))
       if (archived) await api('projects', { action: 'archive', projectId: id })

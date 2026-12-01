@@ -381,6 +381,26 @@ async function threadIdsWithLabels(google: Google, labelIds: string[], limit = 5
   return ids
 }
 
+/**
+ * Gives every conversation in a project the project's tag (or none): a project and what's in
+ * it share one tag. Only conversations that differ are changed. Returns how many changed.
+ */
+export async function setProjectMailTag(google: Google, project: ProjectRow, tag: TagId | null) {
+  if (!project.gmail_label_id) return 0
+  const tags = await tagLabels(google)
+  const label = project.gmail_label_id
+  let ids: string[]
+  if (tag) {
+    const [all, already] = await Promise.all([threadIdsWithLabels(google, [label]), threadIdsWithLabels(google, [label, tags[tag]])])
+    const done = new Set(already)
+    ids = all.filter((id) => !done.has(id))
+  } else {
+    ids = [...new Set((await inParallel(TAGS, 4, (t) => threadIdsWithLabels(google, [label, tags[t]]))).flat())]
+  }
+  await inParallel(ids, 5, (id) => modifyThread(google, id, tag ? [tags[tag]] : [], Object.values(tags)))
+  return ids.length
+}
+
 /** Archiving a project archives its conversations too. */
 export async function archiveProjectMail(google: Google, project: ProjectRow) {
   if (!project.gmail_label_id) return

@@ -12,7 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import { useIsMobile } from '../lib/hooks'
 import { CloseIcon } from './icons'
-import type { IconComponent } from './ui'
+import { Button, type IconComponent } from './ui'
 
 // ---------------------------------------------------------------------------------------------
 // Menu: a button that opens a list of actions. A popover on desktop, a bottom sheet on phones.
@@ -249,6 +249,52 @@ export function Dialog({
         </div>
       )}
     </dialog>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Confirm: a small question before a change that reaches further than what you clicked.
+
+interface ConfirmOptions {
+  title: string
+  body: ReactNode
+  confirm: string
+  cancel?: string
+}
+
+const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolean>>(async () => true)
+
+/** `await confirm({...})` is true when the person chose to go ahead. */
+export const useConfirm = () => useContext(ConfirmContext)
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [asking, setAsking] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null)
+  const confirm = useCallback((options: ConfirmOptions) => new Promise<boolean>((resolve) => setAsking({ ...options, resolve })), [])
+  const answer = (ok: boolean) => {
+    asking?.resolve(ok)
+    setAsking(null)
+  }
+  return (
+    <ConfirmContext.Provider value={confirm}>
+      {children}
+      <Dialog
+        open={!!asking}
+        onClose={() => answer(false)}
+        title={asking?.title ?? ''}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => answer(false)}>
+              {asking?.cancel ?? 'Cancel'}
+            </Button>
+            <Button variant="accent" autoFocus onClick={() => answer(true)}>
+              {asking?.confirm}
+            </Button>
+          </>
+        }
+      >
+        <p className="confirm__body">{asking?.body}</p>
+      </Dialog>
+    </ConfirmContext.Provider>
   )
 }
 

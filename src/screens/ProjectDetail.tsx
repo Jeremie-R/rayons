@@ -4,7 +4,7 @@ import connectorDot from '../assets/event-connector.svg'
 import { EventArt } from '../calendar/EventArt'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
 import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, ChevronDownIcon, CloseIcon, EditIcon, FolderIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, TagIcon, TrashIcon } from '../components/icons'
-import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
+import { Menu, MenuItem, MenuSeparator, useConfirm, useFeedback } from '../components/overlays'
 import { TagPicker } from '../components/pickers'
 import { Editor } from '../components/Editor'
 import { Button, EmptyState, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
@@ -12,9 +12,10 @@ import { invalidate, keys, updateCached, useBackend, useQuery } from '../data/st
 import { formatBytes, formatDay, formatTime, parseDate } from '../lib/dates'
 import { useAutosave, useIsMobile } from '../lib/hooks'
 import { asEditorHtml } from '../lib/html'
+import { planProjectTag, question } from '../lib/linking'
 import { useShortcut } from '../lib/shortcuts'
 import { tagLabel } from '../lib/tags'
-import type { CalendarEvent, Project, ProjectFile, Tag } from '../lib/types'
+import type { CalendarEvent, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
 import { errorText } from '../mail/actions'
 import { ThreadList } from '../mail/ThreadList'
 import { ThreadView } from '../mail/ThreadView'
@@ -33,16 +34,20 @@ export function ProjectDetail({ projectId, threadId, onBack, switcher }: { proje
 function LoadedProject({ project, threadId, onBack, switcher }: { project: Project; threadId?: string; onBack: () => void; switcher?: Switcher }) {
   const backend = useBackend()
   const notify = useFeedback()
+  const askFirst = useConfirm()
   const navigate = useNavigate()
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(project.name)
   const archived = project.status === 'archived'
   const hero = useRef<HTMLElement>(null)
 
-  // The project's own tag: shows at once, then saves.
+  // The project's tag, which everything in it shares: asks first when that changes other tags,
+  // shows at once, then saves.
   const setTag = async (tag: Tag) => {
     const before = project.tag
-    if (tag === before) return
+    const plan = planProjectTag(project, tag)
+    if (plan.kind === 'plain') return
+    if (plan.ask && !(await askFirst(question(plan, project, 'This project')))) return
     // The list (key "projects") and this project ("projects:<id>"); not its events or files.
     const apply = (value: Tag) =>
       updateCached<unknown>(keys.projects, (data, key) => {
@@ -51,9 +56,10 @@ function LoadedProject({ project, threadId, onBack, switcher }: { project: Proje
         return data
       })
     apply(tag)
+    updateCached<ThreadSummary[]>(keys.threads, (list) => (Array.isArray(list) ? list.map((t) => (t.projectId === project.id ? { ...t, tag } : t)) : list))
     try {
-      await backend.updateProject(project.id, { tag })
-      invalidate(keys.projects)
+      await backend.setProjectTag(project.id, tag)
+      invalidate(keys.projects, keys.threads, 'thread:', keys.events)
     } catch (e) {
       apply(before)
       notify(errorText(e), { tone: 'error' })
@@ -226,7 +232,7 @@ function EventsSection({ project }: { project: Project }) {
     const at = new Date()
     at.setDate(at.getDate() + 1)
     at.setHours(10, 0, 0, 0)
-    setEditing({ mode: 'create', draft: newDraft(at, { projectId: project.id }), anchor })
+    setEditing({ mode: 'create', draft: newDraft(at, { projectId: project.id, tag: project.tag }), anchor })
   }
 
   return (
