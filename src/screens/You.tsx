@@ -6,9 +6,9 @@ import { Illustration } from '../components/Illustration'
 import { ShortcutList } from '../components/GlobalShortcuts'
 import { AppearanceIcon, BackIcon, ContactsIcon, InfoIcon, KeyboardIcon, NextIcon, SignOutIcon, TagIcon, TranslateIcon, UserIcon } from '../components/icons'
 import { useFeedback } from '../components/overlays'
-import { Avatar, Button, IconButton, Segmented, TagChip } from '../components/ui'
+import { Avatar, Button, IconButton, Segmented, TagDot } from '../components/ui'
 import { useIsMobile } from '../lib/hooks'
-import { TAG_INFO } from '../lib/tags'
+import { tagLabel } from '../lib/tags'
 import { useTheme } from '../lib/theme'
 import { languageName, LANGUAGES, setTargetLanguage, targetLanguage } from '../lib/translate'
 import { TAGS } from '../lib/types'
@@ -31,7 +31,7 @@ const SECTIONS: Section[] = [
   { id: 'contacts', label: 'Contacts', about: 'People Rayons suggests when you write.', icon: ContactsIcon, render: () => <ContactsPanel /> },
   { id: 'appearance', label: 'Appearance', about: 'How Rayons looks on this device.', icon: AppearanceIcon, render: () => <AppearanceSection /> },
   { id: 'translation', label: 'Translation', about: 'The language mail is translated into.', icon: TranslateIcon, render: () => <TranslationSection /> },
-  { id: 'tags', label: 'Tags', about: 'The four tags that sort mail and events.', icon: TagIcon, render: () => <TagsSection /> },
+  { id: 'colours', label: 'Colours', about: 'Mark mail, events and projects. What each means is up to you.', icon: TagIcon, render: () => <ColoursSection /> },
   { id: 'keyboard', label: 'Keyboard', about: 'Every shortcut. Press ? anywhere to see them.', icon: KeyboardIcon, render: () => <ShortcutList /> },
   { id: 'about', label: 'About', about: 'Rayons, and what it keeps.', icon: InfoIcon, render: () => <AboutSection /> },
 ]
@@ -204,22 +204,22 @@ function TranslationSection() {
   )
 }
 
-function TagsSection() {
+function ColoursSection() {
   return (
     <section className="panel">
-      <p className="muted">Anything untagged counts as “other”. In Gmail the tags appear as labels under “Rayons”.</p>
-      <ul className="tag-legend" role="list">
+      <ul className="colour-legend" role="list">
         {TAGS.map((tag) => (
           <li key={tag}>
-            <TagChip tag={tag} />
-            <span>{TAG_INFO[tag].meaning}</span>
+            <TagDot tag={tag} title="" />
+            <span>{tagLabel(tag)}</span>
           </li>
         ))}
-        <li>
-          <TagChip tag={null} />
-          <span>Everything else. Most mail never needs a tag.</span>
-        </li>
       </ul>
+      <p className="muted">
+        Each conversation, event and project can have one colour, or none. A project and everything in it share one colour: add something to a coloured project and it takes that colour;
+        change the colour of anything in it and the whole project follows.
+      </p>
+      <p className="muted">In Gmail, colours are labels under “Rayons”. On events, they are Google Calendar’s own event colours, so they look the same there.</p>
     </section>
   )
 }

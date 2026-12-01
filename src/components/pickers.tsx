@@ -1,15 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { keys, useBackend, useQuery } from '../data/store'
-import { COLOUR_LABELS, TAG_INFO, tagLabel } from '../lib/tags'
-import { EVENT_COLOURS, TAGS, type EventColour, type Project, type Tag } from '../lib/types'
-import { CheckIcon, CloseIcon, FolderIcon, PlusIcon } from './icons'
+import { tagLabel } from '../lib/tags'
+import { TAGS, type Project, type Tag } from '../lib/types'
+import { CheckIcon, CloseIcon, FolderIcon, PlusIcon, TagIcon } from './icons'
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from './overlays'
-import { TagDot, tooltip } from './ui'
+import { IconButton, TagDot, tooltip } from './ui'
 
 type Trigger = Parameters<typeof Menu>[0]['trigger']
 
-/** Choose one of the four tags, or none. */
-export function TagPicker({ value, onChange, trigger, label = 'Tag' }: { value: Tag; onChange: (tag: Tag) => void; trigger: Trigger; label?: string }) {
+/** Choose a colour, or none. */
+export function TagPicker({ value, onChange, trigger, label = 'Colour' }: { value: Tag; onChange: (tag: Tag) => void; trigger: Trigger; label?: string }) {
   return (
     <Menu label={label} trigger={trigger} align="start">
       {(close) => (
@@ -25,7 +25,7 @@ export function TagPicker({ value, onChange, trigger, label = 'Tag' }: { value: 
             >
               <span className="menu__tag">
                 <TagDot tag={tag} title="" />
-                {TAG_INFO[tag].label}
+                {tagLabel(tag)}
               </span>
             </MenuItem>
           ))}
@@ -39,7 +39,7 @@ export function TagPicker({ value, onChange, trigger, label = 'Tag' }: { value: 
           >
             <span className="menu__tag">
               <TagDot tag={null} title="" />
-              no tag
+              No colour
             </span>
           </MenuItem>
         </>
@@ -49,12 +49,21 @@ export function TagPicker({ value, onChange, trigger, label = 'Tag' }: { value: 
 }
 
 /**
- * An event's colour, as swatches: first its tag's colour (the default), then the four colours
- * the tags don't use. Arrow keys move between them, like radio buttons.
+ * The trigger for a colour menu in a header: the colour itself, as a round button, or a tag
+ * icon while there's none. `menu` names it for code that opens it from a shortcut.
  */
-export function ColourSwatches({ value, tag, onChange, disabled }: { value: EventColour | null; tag: Tag; onChange: (colour: EventColour | null) => void; disabled?: boolean }) {
-  const options = [null, ...EVENT_COLOURS]
-  const labelOf = (colour: EventColour | null) => (colour ? COLOUR_LABELS[colour] : tag ? `The ${tagLabel(tag)} colour` : 'No colour')
+export function colourTrigger(tag: Tag, menu: string, shortcut?: string): Trigger {
+  return (props) =>
+    tag ? (
+      <button type="button" {...props} data-menu={menu} data-tag={tag} className="swatch swatch--trigger" aria-label={`${tagLabel(tag)}: change colour`} {...tooltip('Change colour', shortcut)} />
+    ) : (
+      <IconButton {...props} data-menu={menu} icon={TagIcon} label="Add a colour" shortcut={shortcut} size={24} />
+    )
+}
+
+/** The colours as swatches, then "none". Arrow keys move between them, like radio buttons. */
+export function ColourSwatches({ value, onChange, disabled }: { value: Tag; onChange: (tag: Tag) => void; disabled?: boolean }) {
+  const options: Tag[] = [...TAGS, null]
   return (
     <div
       className="swatches"
@@ -70,22 +79,21 @@ export function ColourSwatches({ value, tag, onChange, disabled }: { value: Even
         requestAnimationFrame(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
       }}
     >
-      {options.map((colour) => (
+      {options.map((tag) => (
         <button
-          key={colour ?? 'tag'}
+          key={tag ?? 'none'}
           type="button"
           role="radio"
-          aria-checked={value === colour}
-          aria-label={labelOf(colour)}
-          tabIndex={value === colour ? 0 : -1}
+          aria-checked={value === tag}
+          aria-label={tagLabel(tag)}
+          tabIndex={value === tag ? 0 : -1}
           disabled={disabled}
-          className="swatch"
+          className={`swatch ${tag ? '' : 'swatch--none'}`}
           data-tag={tag ?? 'none'}
-          data-colour={colour ?? undefined}
-          onClick={() => onChange(colour)}
-          {...tooltip(labelOf(colour))}
+          onClick={() => onChange(tag)}
+          {...tooltip(tagLabel(tag))}
         >
-          {value === colour && <CheckIcon size={14} aria-hidden="true" />}
+          {value === tag && <CheckIcon size={14} aria-hidden="true" />}
         </button>
       ))}
     </div>

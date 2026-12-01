@@ -4,7 +4,7 @@ import { inParallel, type Google } from './google.js'
 import { projectMailStats, projectsOf } from './mail.js'
 import { adminClient } from './supabase.js'
 
-const ORDER: TagId[] = ['admin', 'event', 'buy', 'knowledge']
+const ORDER: TagId[] = ['pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky']
 
 /**
  * Re-counts a project's rolled-up tags and unread mail, and stores them on the project row

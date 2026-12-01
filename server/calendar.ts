@@ -1,18 +1,18 @@
-import type { CalendarEvent, CalendarInfo, EventColour, EventDraft, TagId } from '../src/lib/types.js'
+import type { CalendarEvent, CalendarInfo, EventDraft, TagId } from '../src/lib/types.js'
 import { CALENDAR, inParallel, type Google } from './google.js'
 import { HttpError } from './http.js'
 
-// Google Calendar ↔ Rayons. An event's tag and project are private extended properties
-// (rayonsTag, rayonsProject): visible only to you, kept on your copy of invited events too.
+// Google Calendar ↔ Rayons. An event's colour is its Google colour; its project and mail are
+// private extended properties (rayonsProject, rayonsThread): visible only to you, kept on your
+// copy of invited events too.
 
-const TAGS: TagId[] = ['admin', 'event', 'buy', 'knowledge']
-
-// An event's colour is Google Calendar's own (colorId), so it shows there too. Ours, as
-// Google's: Banana, Tomato, Grape, Peacock.
-const COLOUR_IDS: Record<EventColour, string> = { yellow: '5', red: '11', purple: '3', sky: '7' }
-// Colours picked in Google Calendar show as the nearest of ours. The greens, orange and grey are
-// left out: they would read as the knowledge or buy tag.
-const FROM_GOOGLE: Record<string, EventColour> = { '5': 'yellow', '11': 'red', '4': 'red', '3': 'purple', '1': 'purple', '7': 'sky', '9': 'sky' }
+// An event's colour is Google Calendar's own (colorId), so it looks the same there. Ours, as
+// Google's: Flamingo, Lavender, Tangerine, Sage, Banana, Tomato, Grape, Peacock.
+const COLOUR_IDS: Record<TagId, string> = { pink: '4', blue: '1', coral: '6', mint: '2', yellow: '5', red: '11', purple: '3', sky: '7' }
+// Google's other two greens and blues show as the nearest of ours; Graphite as none.
+const FROM_GOOGLE: Record<string, TagId> = { '1': 'blue', '2': 'mint', '3': 'purple', '4': 'pink', '5': 'yellow', '6': 'coral', '7': 'sky', '9': 'blue', '10': 'mint', '11': 'red' }
+// Before colours, a tag was a private property (rayonsTag). Read until the event is next saved.
+const LEGACY: Record<string, TagId> = { admin: 'pink', event: 'blue', buy: 'coral', knowledge: 'mint' }
 
 interface GCalendar {
   id: string
@@ -53,7 +53,7 @@ export async function listCalendars(google: Google): Promise<(CalendarInfo & { s
 
 function toEvent(calendar: CalendarInfo, event: GEvent): CalendarEvent {
   const props = event.extendedProperties?.private ?? {}
-  const tag = TAGS.includes(props.rayonsTag as TagId) ? (props.rayonsTag as TagId) : null
+  const tag = (event.colorId && FROM_GOOGLE[event.colorId]) || LEGACY[props.rayonsTag ?? ''] || null
   return {
     id: `${calendar.id}|${event.id}`,
     calendarId: calendar.id,
@@ -67,7 +67,6 @@ function toEvent(calendar: CalendarInfo, event: GEvent): CalendarEvent {
     projectId: props.rayonsProject || null,
     threadId: props.rayonsThread || null,
     art: props.rayonsArt || null,
-    colour: (event.colorId && FROM_GOOGLE[event.colorId]) || null,
     link: event.htmlLink,
     canEdit: calendar.canEdit && (!event.organizer || !!event.organizer.self || !!event.guestsCanModify),
   }
@@ -110,8 +109,8 @@ function body(draft: Partial<EventDraft>, timeZone?: string) {
   if (draft.title !== undefined) out.summary = draft.title
   if (draft.location !== undefined) out.location = draft.location
   if (draft.description !== undefined) out.description = draft.description
-  // null puts the calendar's colour back.
-  if (draft.colour !== undefined) out.colorId = (draft.colour && COLOUR_IDS[draft.colour]) || null
+  // The colour is Google's own; null puts the calendar's colour back.
+  if (draft.tag !== undefined) out.colorId = (draft.tag && COLOUR_IDS[draft.tag]) || null
   if (draft.start !== undefined && draft.end !== undefined) {
     if (draft.allDay) {
       out.start = { date: draft.start, dateTime: null }
@@ -123,7 +122,8 @@ function body(draft: Partial<EventDraft>, timeZone?: string) {
   }
   const props: Record<string, string> = {}
   // An empty value clears the property (patch merges this map rather than replacing it).
-  if (draft.tag !== undefined) props.rayonsTag = draft.tag ?? ''
+  // The old tag property goes once the colour is set.
+  if (draft.tag !== undefined) props.rayonsTag = ''
   if (draft.projectId !== undefined) props.rayonsProject = draft.projectId ?? ''
   if (draft.threadId !== undefined) props.rayonsThread = draft.threadId ?? ''
   if (draft.art !== undefined) props.rayonsArt = draft.art ?? ''
@@ -178,16 +178,13 @@ export async function followThreadProject(google: Google, threadId: string, proj
   return moving.map((event) => event.projectId).filter((id): id is string => !!id)
 }
 
-/**
- * Gives a project's events (two years back and ahead) the project's tag, and drops a colour
- * picked for one of them: in a project, the project's colour wins. Returns how many changed.
- */
+/** Gives a project's events (two years back and ahead) the project's colour. Returns how many changed. */
 export async function setProjectEventTag(google: Google, projectId: string, tag: TagId | null) {
   const now = Date.now()
   const year = 365 * 86_400_000
   const events = await listEvents(google, new Date(now - 2 * year).toISOString(), new Date(now + 2 * year).toISOString(), { projectId })
-  const changing = events.filter((event) => event.tag !== tag || event.colour)
-  await inParallel(changing, 3, (event) => updateEvent(google, event.id, { tag, ...(event.colour ? { colour: null } : {}) }))
+  const changing = events.filter((event) => event.tag !== tag)
+  await inParallel(changing, 3, (event) => updateEvent(google, event.id, { tag }))
   return changing.length
 }
 

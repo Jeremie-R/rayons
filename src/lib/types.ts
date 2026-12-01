@@ -4,17 +4,15 @@
 // Projects, their notes and uploaded files live in Supabase. A thread or event joins a
 // project through a Gmail label or a private event property, so Google stays the record.
 
-/** The fixed set of categories. `null` means untagged, which plays the role of "other". */
-export const TAGS = ['admin', 'event', 'buy', 'knowledge'] as const
+/**
+ * Colours: the one way to mark mail, events and projects (each has one, or none). They carry no
+ * fixed meaning; what a colour stands for is up to you. In Gmail a colour is a label
+ * "Rayons/<Colour>"; on an event it is Google Calendar's own event colour. A project and
+ * everything in it share one colour (lib/linking). In the code a colour is still called a tag.
+ */
+export const TAGS = ['pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky'] as const
 export type TagId = (typeof TAGS)[number]
 export type Tag = TagId | null
-
-/**
- * Extra colours for events, apart from the four the tags use. Kept as Google Calendar's own
- * event colour, so an event looks the same there.
- */
-export const EVENT_COLOURS = ['yellow', 'red', 'purple', 'sky'] as const
-export type EventColour = (typeof EVENT_COLOURS)[number]
 
 export interface Person {
   name: string
@@ -125,11 +123,9 @@ export interface CalendarEvent {
   canEdit: boolean
   /** Its picture: a theme picked by hand, 'none', or null to choose from the title. */
   art?: string | null
-  /** A colour picked for it; null shows the tag's colour. */
-  colour?: EventColour | null
 }
 
-export type EventDraft = Pick<CalendarEvent, 'title' | 'start' | 'end' | 'allDay' | 'location' | 'description' | 'tag' | 'projectId' | 'threadId' | 'art' | 'colour'> & {
+export type EventDraft = Pick<CalendarEvent, 'title' | 'start' | 'end' | 'allDay' | 'location' | 'description' | 'tag' | 'projectId' | 'threadId' | 'art'> & {
   calendarId?: string
 }
 
@@ -141,9 +137,9 @@ export interface Project {
   createdAt: string
   updatedAt: string
   archivedAt: string | null
-  /** The project's own tag, chosen by hand. Gives the project its colour. */
+  /** The project's colour, shared by everything in it. */
   tag: Tag
-  /** Rolled up from the tags of its threads and events (never set by hand). */
+  /** Rolled up from the colours of its threads and events (never set by hand). */
   tags: TagId[]
   /** Unread mail in this project. Shown on archived projects as "there's news". */
   unreadCount: number

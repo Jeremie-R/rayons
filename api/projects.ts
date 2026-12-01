@@ -18,7 +18,7 @@ type Body =
   | { action: 'setTag'; projectId: string; tag: TagId | null }
 
 const UUID = /^[0-9a-f-]{36}$/
-const TAGS: TagId[] = ['admin', 'event', 'buy', 'knowledge']
+const TAGS: TagId[] = ['pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky']
 
 export function POST(request: Request) {
   return handle(request, async () => {

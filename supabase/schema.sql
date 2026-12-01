@@ -13,9 +13,9 @@ create table if not exists public.projects (
   name text not null check (char_length(name) between 1 and 200),
   notes text not null default '',
   status text not null default 'active' check (status in ('active', 'archived')),
-  -- The project's own tag, chosen by hand (null: none).
-  tag text check (tag in ('admin', 'event', 'buy', 'knowledge')),
-  -- Rolled up from the project's mail and events by the server; never set by hand.
+  -- The project's colour, shared by everything in it (null: none).
+  tag text check (tag in ('pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky')),
+  -- Colours rolled up from the project's mail and events by the server; never set by hand.
   tags text[] not null default '{}',
   unread_count integer not null default 0,
   -- The Gmail label "Rayons/Projects/<name>" that marks this project's conversations.
@@ -27,8 +27,11 @@ create table if not exists public.projects (
 
 create index if not exists projects_user_id_idx on public.projects (user_id);
 
--- Added after the first release: a project's own tag.
-alter table public.projects add column if not exists tag text check (tag in ('admin', 'event', 'buy', 'knowledge'));
+-- Added after the first release: a project's colour. (The four named tags became the first four
+-- colours: admin → pink, event → blue, buy → coral, knowledge → mint.)
+alter table public.projects add column if not exists tag text;
+alter table public.projects drop constraint if exists projects_tag_check;
+alter table public.projects add constraint projects_tag_check check (tag in ('pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky'));
 
 alter table public.projects enable row level security;
 

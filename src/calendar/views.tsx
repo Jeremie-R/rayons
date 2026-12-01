@@ -276,7 +276,6 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
               type="button"
               className={`banner ${banner.continuesBefore ? 'continues-before' : ''} ${banner.continuesAfter ? 'continues-after' : ''}`}
               data-tag={tagOf(banner.event)}
-              data-colour={banner.event.colour ?? undefined}
               style={{ gridColumn: `${banner.from + 1} / ${banner.to + 2}`, gridRow: banner.row + 1 }}
               onClick={(e) => onOpen(banner.event, rectOf(e))}
               data-tooltip={banner.event.title}
@@ -321,7 +320,6 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
                     type="button"
                     className={`event-block ${height < 44 ? 'is-short' : ''}`}
                     data-tag={tagOf(event)}
-                    data-colour={event.colour ?? undefined}
                     style={{ top, height, left: `calc(${(column / columns) * 100}% + 4px)`, width: `calc(${100 / columns}% - 8px)` }}
                     onClick={(e) => onOpen(event, rectOf(e))}
                   >
@@ -378,7 +376,7 @@ export function MonthGrid({ cursor, events, onOpen, onCreate, onDay, compact }: 
             >
               <span className="month-cell__date">{day.getDate()}</span>
               {visible.map((event) => (
-                <span key={event.id} className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} data-colour={event.colour ?? undefined}>
+                <span key={event.id} className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)}>
                   <span className="month-event__title">{event.title}</span>
                 </span>
               ))}
@@ -401,7 +399,7 @@ export function MonthGrid({ cursor, events, onOpen, onCreate, onDay, compact }: 
               {day.getDate()}
             </button>
             {visible.map((event) => (
-              <button key={event.id} type="button" className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} data-colour={event.colour ?? undefined} onClick={(e) => onOpen(event, rectOf(e))}>
+              <button key={event.id} type="button" className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
                 {!isBanner(event) && <span className="month-event__time">{formatTime(parseDate(event.start))}</span>}
                 <span className="month-event__title">{event.title}</span>
               </button>
@@ -491,7 +489,7 @@ export function Schedule({ from, days, events, onOpen, projects, onMore }: Omit<
           <ul role="list">
             {dayEvents.map((event) => (
               <li key={event.id}>
-                <button type="button" className="schedule__event" data-tag={tagOf(event)} data-colour={event.colour ?? undefined} onClick={(e) => onOpen(event, rectOf(e))}>
+                <button type="button" className="schedule__event" data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
                   <span className="schedule__time">{isBanner(event) ? 'all day' : timeRange(event)}</span>
                   <span className="schedule__bar" aria-hidden="true" />
                   <span className="schedule__what">

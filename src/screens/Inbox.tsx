@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ComposeIcon, FilterIcon, InboxIcon, SearchIcon } from '../components/icons'
+import { CheckIcon, ComposeIcon, FilterIcon, InboxIcon, SearchIcon } from '../components/icons'
 import { Menu, MenuItem } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
-import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip } from '../components/ui'
+import { Button, EmptyState, ErrorNote, IconButton, Loading, tooltip } from '../components/ui'
 import { ListEdge, useListHidden, useListWidth } from '../components/ResizeHandle'
 import { keys, prefetch, updateCached, useBackend, useQuery } from '../data/store'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
+import { tagLabel } from '../lib/tags'
 import { TAGS, type MailBox, type TagId, type ThreadQuery } from '../lib/types'
 import { useCompose } from '../mail/Composer'
 import { usePullToRefresh } from '../lib/usePullToRefresh'
@@ -193,12 +194,23 @@ export function InboxScreen() {
                 )}
               </Menu>
             </div>
-            <div className="tag-bar" role="group" aria-label="Show tag">
+            <div className="tag-bar" role="group" aria-label="Show colour">
               <button type="button" className={`tag tag--all tag--button ${tag === 'all' ? 'is-active' : ''}`} aria-pressed={tag === 'all'} onClick={() => setParam('tag', null)}>
                 all
               </button>
               {TAGS.map((t) => (
-                <TagChip key={t} tag={t} active={tag === t} onClick={() => setParam('tag', tag === t ? null : t)} />
+                <button
+                  key={t}
+                  type="button"
+                  className="swatch swatch--filter"
+                  data-tag={t}
+                  aria-pressed={tag === t}
+                  aria-label={`Only ${tagLabel(t).toLowerCase()}`}
+                  onClick={() => setParam('tag', tag === t ? null : t)}
+                  {...tooltip(tagLabel(t))}
+                >
+                  {tag === t && <CheckIcon size={14} aria-hidden="true" />}
+                </button>
               ))}
             </div>
           </header>
@@ -224,7 +236,7 @@ export function InboxScreen() {
               <Loading label="Loading mail" />
             ) : threads.length === 0 ? (
               <EmptyState title={search ? 'Nothing matches' : box === 'inbox' ? 'All clear' : `Nothing in ${TITLES[box].toLowerCase()}`} icon={InboxIcon} art={!search && box === 'inbox' ? 'clear' : undefined}>
-                {search ? 'Try other words, or another tag.' : box === 'inbox' && tag !== 'all' ? `No ${tag} mail in your inbox.` : null}
+                {search ? 'Try other words, or another tag.' : box === 'inbox' && tag !== 'all' ? `No ${tagLabel(tag).toLowerCase()} mail in your inbox.` : null}
               </EmptyState>
             ) : (
               <ThreadList threads={threads} selectedId={threadId} onOpen={(t) => openThread(t.id)} projects={projects}
@@ -257,7 +269,7 @@ export function InboxScreen() {
           {threadId ? (
             <ThreadView threadId={threadId} onBack={() => navigate(listUrl)} onGone={afterGone} nav={hideList ? listNav : undefined} />
           ) : (
-            <EmptyState title={unread ? `${unread} unread in ${tag === 'all' ? TITLES[box].toLowerCase() : tag}` : 'No conversation selected'} icon={InboxIcon} art="inbox">
+            <EmptyState title={unread ? `${unread} unread in ${tag === 'all' ? TITLES[box].toLowerCase() : tagLabel(tag).toLowerCase()}` : 'No conversation selected'} icon={InboxIcon} art="inbox">
               Pick a conversation on the left, or press <kbd>j</kbd>. <kbd>?</kbd> shows every shortcut.
             </EmptyState>
           )}

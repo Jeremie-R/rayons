@@ -62,64 +62,62 @@
   --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
-/* Tags: one flat colour each, black on it (8:1 or more). The same fills in dark mode. */
+/*
+ * Colours (data-tag): one flat fill each, black on it (5.5:1 for red, 8:1 or more for the rest).
+ * No names or meanings: what a colour stands for is up to the person. Grey when there's none.
+ */
 [data-tag] {
   --tag-fill: #e4e4e8;
 }
-[data-tag='admin'] {
+[data-tag='pink'] {
   --tag-fill: #ff8dbb;
 }
-[data-tag='event'] {
+[data-tag='blue'] {
   --tag-fill: #a8b4f8;
 }
-[data-tag='buy'] {
+[data-tag='coral'] {
   --tag-fill: #ff9e82;
 }
-[data-tag='knowledge'] {
+[data-tag='mint'] {
   --tag-fill: #86d4b8;
+}
+[data-tag='yellow'] {
+  --tag-fill: #ffd54f;
+}
+[data-tag='red'] {
+  --tag-fill: #f45b5b;
+}
+[data-tag='purple'] {
+  --tag-fill: #c690f0;
+}
+[data-tag='sky'] {
+  --tag-fill: #7fd0f2;
 }
 :root[data-theme='dark'] [data-tag] {
   --tag-fill: #d9dae0;
 }
-:root[data-theme='dark'] [data-tag='admin'] {
+:root[data-theme='dark'] [data-tag='pink'] {
   --tag-fill: #f0a0c4;
 }
-:root[data-theme='dark'] [data-tag='event'] {
+:root[data-theme='dark'] [data-tag='blue'] {
   --tag-fill: #9eabef;
 }
-:root[data-theme='dark'] [data-tag='buy'] {
+:root[data-theme='dark'] [data-tag='coral'] {
   --tag-fill: #f29a80;
 }
-:root[data-theme='dark'] [data-tag='knowledge'] {
+:root[data-theme='dark'] [data-tag='mint'] {
   --tag-fill: #7fcbb0;
 }
-
-/*
- * Event colours: the four the tags leave free, in the same flat, light register, black on them.
- * Set with data-colour next to data-tag; later in the file, so the colour wins over the tag.
- */
-[data-colour='yellow'] {
-  --tag-fill: #ffd54f;
-}
-[data-colour='red'] {
-  --tag-fill: #f45b5b;
-}
-[data-colour='purple'] {
-  --tag-fill: #c690f0;
-}
-[data-colour='sky'] {
-  --tag-fill: #7fd0f2;
-}
-:root[data-theme='dark'] [data-colour='yellow'] {
+:root[data-theme='dark'] [data-tag='yellow'] {
   --tag-fill: #f0cb55;
 }
-:root[data-theme='dark'] [data-colour='red'] {
+:root[data-theme='dark'] [data-tag='red'] {
   --tag-fill: #ee7171;
 }
-:root[data-theme='dark'] [data-colour='purple'] {
+:root[data-theme='dark'] [data-tag='purple'] {
   --tag-fill: #c39cef;
 }
-:root[data-theme='dark'] [data-colour='sky'] {
+:root[data-theme='dark'] [data-tag='sky'] {
   --tag-fill: #86cdea;
 }
 
@@ -204,8 +202,8 @@
 }
 
 /* Red is the darkest fill: its secondary text needs to be nearer black to stay readable (4.5:1). */
-[data-colour='red'] .event-block__time,
-[data-colour='red'] .event-block__where {
+[data-tag='red'] .event-block__time,
+[data-tag='red'] .event-block__where {
   color: color-mix(in srgb, var(--on-fill) 86%, var(--tag-fill));
 }
 
@@ -487,7 +485,7 @@ kbd,
   filter: none;
 }
 
-/* Colour swatches (an event's colour) ----------------------------------------------------- */
+/* Colour swatches ---------------------------------------------------------------------------- */
 
 .swatches {
   display: flex;
@@ -498,8 +496,8 @@ kbd,
 .swatch {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--grain), var(--tag-fill);
   color: var(--on-fill);
@@ -510,8 +508,56 @@ kbd,
   transform: scale(1.08);
 }
 
-.swatch[aria-checked='true'] {
+.swatch[aria-checked='true'],
+.swatch[aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
+}
+
+/* "No colour": an empty ring. */
+.swatch--none {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--ink-muted);
+}
+
+.swatch--none[aria-checked='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--line-strong), 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
+}
+
+/* The mail list's colour filter: "all", then a dot per colour. */
+.swatch--filter {
+  width: 24px;
+  height: 24px;
+}
+
+/* A conversation's or project's colour, in its header: opens the colour menu. */
+.swatch--trigger {
+  width: 24px;
+  height: 24px;
+}
+
+.swatch--trigger[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
+}
+
+.colour-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.colour-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.colour-legend .tag-dot {
+  width: 16px;
+  height: 16px;
 }
 
 .swatch:focus-visible {
@@ -568,6 +614,12 @@ kbd,
   .swatch {
     width: 36px;
     height: 36px;
+  }
+
+  .swatch--filter,
+  .swatch--trigger {
+    width: 32px;
+    height: 32px;
   }
 
   .file__remove {

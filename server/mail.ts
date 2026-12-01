@@ -6,10 +6,14 @@ import { isPublicHttps } from './net.js'
 import { timed } from './timing.js'
 import { adminClient } from './supabase.js'
 
-// Gmail ↔ Rayons. Tags are Gmail labels "Rayons/admin"…; a project is a label
+// Gmail ↔ Rayons. Colours are Gmail labels "Rayons/Pink"…; a project is a label
 // "Rayons/Projects/<name>". Read/unread, archived and spam are Gmail's own labels.
 
-const TAGS: TagId[] = ['admin', 'event', 'buy', 'knowledge']
+const TAGS: TagId[] = ['pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky']
+const TAG_NAMES: Record<TagId, string> = { pink: 'Pink', blue: 'Blue', coral: 'Coral', mint: 'Mint', yellow: 'Yellow', red: 'Red', purple: 'Purple', sky: 'Light blue' }
+// Before colours, the first four were named tags. Their labels are renamed, not replaced, so
+// the mail on them (and any Gmail filter that adds them) stays.
+const LEGACY: Partial<Record<TagId, string>> = { pink: 'admin', blue: 'event', coral: 'buy', mint: 'knowledge' }
 
 interface GHeader {
   name: string
@@ -91,11 +95,24 @@ async function findOrCreateLabel(google: Google, name: string, existing?: GLabel
 }
 
 export async function tagLabels(google: Google): Promise<Record<TagId, string>> {
-  const cached = google.account.tag_labels as Partial<Record<TagId, string>>
+  const cached = (google.account.tag_labels ?? {}) as Record<string, string>
   if (TAGS.every((tag) => cached[tag])) return cached as Record<TagId, string>
   const { labels } = await google.request<{ labels: GLabel[] }>(`${GMAIL}/labels`)
   const map = {} as Record<TagId, string>
-  for (const tag of TAGS) map[tag] = await findOrCreateLabel(google, `Rayons/${tag}`, labels)
+  for (const tag of TAGS) {
+    const name = `Rayons/${TAG_NAMES[tag]}`
+    const legacy = LEGACY[tag]
+    const legacyId = legacy && (labels.find((l) => l.id === cached[legacy]) ?? labels.find((l) => l.name.toLowerCase() === `rayons/${legacy}`))?.id
+    if (legacyId && !labels.some((l) => l.name.toLowerCase() === name.toLowerCase())) {
+      // "Rayons/admin" becomes "Rayons/Pink": same label, same mail.
+      await google.request(`${GMAIL}/labels/${legacyId}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+      const label = labels.find((l) => l.id === legacyId)
+      if (label) label.name = name
+      map[tag] = legacyId
+      continue
+    }
+    map[tag] = await findOrCreateLabel(google, name, labels)
+  }
   await adminClient().from('google_accounts').update({ tag_labels: map }).eq('id', google.account.id)
   google.account.tag_labels = map
   return map
@@ -342,7 +359,8 @@ export async function modifyThread(google: Google, id: string, add: string[], re
 
 export async function setTag(google: Google, id: string, tag: TagId | null) {
   const tags = await tagLabels(google)
-  await modifyThread(google, id, tag ? [tags[tag]] : [], Object.values(tags))
+  const colour = tag && TAGS.includes(tag) ? tag : null
+  await modifyThread(google, id, colour ? [tags[colour]] : [], Object.values(tags))
 }
 
 /** Puts a thread in one project (or none), returning the projects whose numbers changed. */

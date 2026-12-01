@@ -6,7 +6,7 @@ import { DateField, Select, TimeField } from '../components/fields'
 import { useConfirm, useFeedback } from '../components/overlays'
 import { Dialog } from '../components/overlays'
 import { ColourSwatches } from '../components/pickers'
-import { Button, IconButton, TagChip, tooltip } from '../components/ui'
+import { Button, IconButton, tooltip } from '../components/ui'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { addDays, dateKey, parseDate, toLocalIso } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
@@ -15,7 +15,7 @@ import { planJoin, planRetag, question } from '../lib/linking'
 import { projectTag } from '../lib/tags'
 import { ART_LABELS, ART_THEMES, ArtFor, artFor, EventArt } from './EventArt'
 import { useShortcut } from '../lib/shortcuts'
-import { TAGS, type CalendarEvent, type EventColour, type EventDraft, type Tag } from '../lib/types'
+import type { CalendarEvent, EventDraft, Tag } from '../lib/types'
 import { errorText } from '../mail/actions'
 
 /** What the editor shows. `anchor` is the event or slot it opens next to (desktop). */
@@ -58,7 +58,6 @@ interface Form {
   threadId: string | null
   calendarId: string
   art: string | null
-  colour: EventColour | null
 }
 
 function toForm(event: EventDraft & { calendarId?: string }): Form {
@@ -80,7 +79,6 @@ function toForm(event: EventDraft & { calendarId?: string }): Form {
     threadId: event.threadId ?? null,
     calendarId: event.calendarId ?? '',
     art: event.art ?? null,
-    colour: event.colour ?? null,
   }
 }
 
@@ -104,7 +102,6 @@ function fromForm(form: Form): EventDraft | string {
     projectId: form.projectId,
     threadId: form.threadId,
     art: form.art,
-    colour: form.colour,
     ...(form.calendarId ? { calendarId: form.calendarId } : {}),
   }
   if (form.allDay) {
@@ -180,16 +177,25 @@ function whenText(event: CalendarEvent) {
 function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent; onChanged: (event: CalendarEvent) => void; onEdit: () => void; onClose: () => void }) {
   const backend = useBackend()
   const notify = useFeedback()
+  const askFirst = useConfirm()
   const { data: projects } = useQuery(keys.projects, () => backend.listProjects())
   const { data: thread } = useQuery(event.threadId ? keys.thread(event.threadId) : null, () => backend.getThread(event.threadId!))
   const project = projects?.find((p) => p.id === event.projectId)
 
   // A colour applies at once, without going through Edit.
-  const recolour = async (colour: EventColour | null) => {
+  // A colour applies at once, without going through Edit. In a project it's the project's
+  // colour, so changing it changes the project's (asking first when that reaches further).
+  const recolour = async (tag: Tag) => {
     const before = event
-    onChanged({ ...event, colour })
+    const plan = project ? planRetag(project, event.tag, tag) : { kind: 'plain' as const }
+    if (project && plan.kind !== 'plain' && plan.ask && !(await askFirst(question(plan, project, 'This event', event.tag)))) return
+    onChanged({ ...event, tag })
     try {
-      onChanged(await backend.updateEvent(event.id, { colour }))
+      onChanged(await backend.updateEvent(event.id, { tag }))
+      if (project && plan.kind === 'project') {
+        await backend.setProjectTag(project.id, tag)
+        invalidate(keys.threads, 'thread:')
+      }
       invalidate(keys.events, keys.projects)
     } catch (error) {
       onChanged(before)
@@ -240,9 +246,8 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
           <span>{event.description}</span>
         </p>
       )}
-      {(event.tag || project || event.threadId) && (
+      {(project || event.threadId) && (
         <div className="event-view__links">
-          {event.tag && <TagChip tag={event.tag} />}
           {project && (
             <Link to={`/projects/${project.id}`} className="event-view__chip" onClick={onClose}>
               <FolderIcon size={14} />
@@ -257,7 +262,7 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
           )}
         </div>
       )}
-      <ColourSwatches value={event.colour ?? null} tag={event.tag} onChange={(colour) => void recolour(colour)} />
+      <ColourSwatches value={event.tag} onChange={(tag) => void recolour(tag)} />
       <div className="form__actions">
         {event.canEdit && <IconButton icon={TrashIcon} label="Delete event" size={16} onClick={remove} />}
         {event.link && (
@@ -388,25 +393,19 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
     let projectTag: { id: string; tag: Tag } | null = null
     if (inProject) {
       const joining = form.projectId !== (original?.projectId ?? null)
-      const plan = joining ? planJoin(inProject, form.tag, !!form.colour) : planRetag(inProject, initial.tag, form.tag)
+      const plan = joining ? planJoin(inProject, form.tag) : planRetag(inProject, initial.tag, form.tag)
       const ownTag = joining ? form.tag : initial.tag
-      if (plan.kind !== 'plain' && plan.ask && !(await askFirst(question(plan, inProject, 'This event', ownTag, joining && !!form.colour)))) return
-      if (plan.kind === 'item') {
-        draft.tag = plan.tag
-        draft.colour = null
-      }
+      if (plan.kind !== 'plain' && plan.ask && !(await askFirst(question(plan, inProject, 'This event', ownTag)))) return
+      if (plan.kind === 'item') draft.tag = plan.tag
       if (plan.kind === 'project') projectTag = { id: inProject.id, tag: plan.tag }
     }
     setBusy(true)
     try {
       if (original) {
-        const { calendarId: _, ...patch } = draft
-        // Only send a colour that changed: one picked in Google that Rayons doesn't show stays.
-        if (form.colour === initial.colour && draft.colour === form.colour) delete patch.colour
-        await backend.updateEvent(
-          original.id,
-          readOnly ? { tag: draft.tag, projectId: draft.projectId, threadId: draft.threadId, art: draft.art, ...('colour' in patch ? { colour: patch.colour } : {}) } : patch,
-        )
+        const { calendarId: _, tag, ...rest } = draft
+        // Only send a colour that changed: one picked in Google that Rayons doesn't show (grey) stays.
+        const colour = tag === initial.tag ? {} : { tag }
+        await backend.updateEvent(original.id, readOnly ? { projectId: draft.projectId, threadId: draft.threadId, art: draft.art, ...colour } : { ...rest, ...colour })
       } else {
         await backend.createEvent(draft)
       }
@@ -540,17 +539,8 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
       )}
 
       <div className="field">
-        <span className="field__label">Tag</span>
-        <div className="chips" role="radiogroup" aria-label="Tag">
-          {[...TAGS, null].map((tag) => (
-            <TagChip key={tag ?? 'none'} tag={tag} active={form.tag === tag} onClick={() => set('tag', tag)} />
-          ))}
-        </div>
-      </div>
-
-      <div className="field">
         <span className="field__label">Colour</span>
-        <ColourSwatches value={form.colour} tag={form.tag} onChange={(colour) => set('colour', colour)} />
+        <ColourSwatches value={form.tag} onChange={(tag) => set('tag', tag)} />
       </div>
 
       <div className="field">
@@ -561,7 +551,7 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
           onChange={(projectId) => {
             // A tagged project's tag (and colour) comes with it, so you see it before saving.
             const chosen = projects?.find((p) => p.id === projectId)
-            setForm((f) => ({ ...f, projectId: projectId || null, ...(chosen?.tag ? { tag: chosen.tag, colour: null } : {}) }))
+            setForm((f) => ({ ...f, projectId: projectId || null, ...(chosen?.tag ? { tag: chosen.tag } : {}) }))
           }}
           options={[
             { value: '', label: 'No project' },
@@ -595,7 +585,7 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
         </div>
       )}
 
-      {readOnly && <p className="muted note">You were invited to this event, so only its tag, colour, project and mail link can change here.</p>}
+      {readOnly && <p className="muted note">You were invited to this event, so only its colour, project and mail link can change here.</p>}
     </div>
   )
 

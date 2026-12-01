@@ -4,28 +4,26 @@
 
 | Object | Lives in | Holds | Links |
 |---|---|---|---|
-| Mail thread | Gmail | subject, messages, read/unread, archived, spam | one tag, 0–1 project |
-| Calendar event | Google Calendar | title, time, place, notes, colour | one tag, 0–1 project, 0–1 mail thread |
-| Project | Supabase | name, notes, one tag, active/archived | 0–many threads, events, files |
+| Mail thread | Gmail | subject, messages, read/unread, archived, spam | one colour, 0–1 project |
+| Calendar event | Google Calendar | title, time, place, notes | one colour, 0–1 project, 0–1 mail thread |
+| Project | Supabase | name, notes, one colour, active/archived | 0–many threads, events, files |
 | File | Supabase Storage, or a Gmail attachment | the file | one project |
-| Tag | fixed set | admin, event, buy, knowledge; none = "other" | threads, events and projects |
+| Colour | fixed set of 8, nameless | pink, blue, coral, mint, yellow, red, purple, light blue; or none | threads, events and projects |
 | Contact | Supabase | name, address, photo, how often you wrote to / heard from them | suggestions in To, Cc, Bcc |
 
-A project and everything in it share one tag (`src/lib/linking.ts`):
-- The project leads: a thread or event that joins a tagged project takes its tag (an event also
-  loses a colour of its own).
-- Something tagged joining an untagged project gives the project its tag, and so the rest.
-- Re-tagging anything in a project re-tags the project and everything in it; so does changing the
-  project's own tag. The server does this in one call (`api/projects` `setTag`), changing only
-  the threads and events that differ.
-- When that would change other things' tags, or override a tag you picked, the app asks first.
-The rolled-up `tags` (from what's in it, never set by hand) still show in the list after the
-project's own, since older projects may still hold mixed tags until something changes.
+Colours carry no fixed meaning: what one stands for is up to the person. (They replaced four
+named tags, admin, event, buy and knowledge, which became pink, blue, coral and mint. In the
+code a colour is still called a tag.)
 
-An event's colour is one of four the tags don't use (yellow, red, purple, light blue). It is
-Google Calendar's own event colour (`colorId`), so it looks the same there; a colour picked in
-Google shows as the nearest of the four, except the greens, orange and grey, which would read as
-tags. With no colour, an event shows its tag's.
+A project and everything in it share one colour (`src/lib/linking.ts`):
+- The project leads: a thread or event that joins a coloured project takes its colour.
+- Something coloured joining a project without one gives the project its colour, and so the rest.
+- Changing the colour of anything in a project changes the project's and everything in it; so
+  does changing the project's own colour. The server does this in one call (`api/projects` `setTag`), changing only
+  the threads and events that differ.
+- When that would change other things' colours, or override one you picked, the app asks first.
+The rolled-up `tags` (colours of what's in it, never set by hand) still show in the list after the
+project's own, since older projects may still hold mixed colours until something changes.
 
 ## Google is the record
 
@@ -33,15 +31,15 @@ Rayons doesn't copy mail or events. It stores links *in Google*:
 
 | In Rayons | In Google |
 |---|---|
-| Tag on a thread | Gmail label `Rayons/<tag>` |
+| Colour of a thread | Gmail label `Rayons/<Colour>` (`Rayons/Pink`…; the old `Rayons/admin`… labels are renamed in place the first time, so mail and Gmail filters keep them) |
 | Thread in a project | Gmail label `Rayons/Projects/<project name>` (label id kept on the project row) |
-| Tag, project or mail on an event | private extended properties `rayonsTag`, `rayonsProject`, `rayonsThread` on the event |
-| Colour of an event | the event's `colorId` (5 yellow, 11 red, 3 purple, 7 light blue) |
+| Colour of an event | the event's own `colorId` (pink 4 Flamingo, blue 1 Lavender, coral 6 Tangerine, mint 2 Sage, yellow 5 Banana, red 11 Tomato, purple 3 Grape, light blue 7 Peacock; Blueberry and Basil read as blue and mint, Graphite as none). The old `rayonsTag` property is read until the event is next saved |
+| Project or mail on an event | private extended properties `rayonsProject`, `rayonsThread` on the event |
 | Unread, archived, spam, trash | Gmail's own `UNREAD`, `INBOX`, `SPAM`, `TRASH` |
 
 Why:
 - Nothing to keep in sync, so nothing gets out of sync. Change a label in Gmail and Rayons sees it.
-- Gmail filters can tag and file mail for you (a filter that adds `Rayons/buy` to receipts, say).
+- Gmail filters can tag and file mail for you (a filter that adds `Rayons/Coral` to receipts, say).
 - If you stop using Rayons, your organisation is still there in Gmail.
 - Private extended properties stay on *your* copy of an event, even one someone else organised.
 
@@ -64,9 +62,8 @@ Projects keep two numbers from Google so the project list loads instantly: the r
 ## Behaviour decided in the spec
 
 From the object model doc, and the answers in it:
-- Tags are a closed set of four, one per thread or event; untagged is "other".
-- Adding an event to a thread does not tag it `event`: the tag and the calendar are independent.
-- The mail client stays a mail client: a thread in a project still shows in the inbox and its tag.
+- Colours are a closed set of eight with no names, one (or none) per thread, event or project.
+- The mail client stays a mail client: a thread in a project still shows in the inbox and its colour.
 - Archiving a project archives its mail. Archiving mail never archives a project. New mail in an archived project doesn't reopen it; the project shows "n new" in the archived list.
 - Mail attachments and uploaded files appear together in the project's files. An event needs a project to hold files.
 - A thread in a project shows a strip ("House move · next: Furniture delivery…") that opens the project page with that thread selected. An event in a project shows the project at the top of its editor.

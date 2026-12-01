@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
-import { AddEventIcon, AddToProjectIcon, ArchiveIcon, AttachmentIcon, BackIcon, CalendarIcon, DownIcon, FolderIcon, InboxIcon, LinkIcon, MailIcon, MoreIcon, PlusIcon, ReplyIcon, SpamIcon, TagIcon, TranslateIcon, TrashIcon, UnsubscribeIcon, UpIcon } from '../components/icons'
+import { AddEventIcon, AddToProjectIcon, ArchiveIcon, AttachmentIcon, BackIcon, CalendarIcon, DownIcon, FolderIcon, InboxIcon, LinkIcon, MailIcon, MoreIcon, PlusIcon, ReplyIcon, SpamIcon, TranslateIcon, TrashIcon, UnsubscribeIcon, UpIcon } from '../components/icons'
 import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
-import { ProjectPicker, TagPicker } from '../components/pickers'
+import { ProjectPicker, TagPicker, colourTrigger } from '../components/pickers'
 import { Avatar, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
 import { keys, useBackend, useQuery } from '../data/store'
 import { formatDay, formatListDate, formatTime, parseDate } from '../lib/dates'
 import { guessDate } from '../lib/guessDate'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
-import { projectTag, tagLabel } from '../lib/tags'
+import { projectTag } from '../lib/tags'
 import type { Attachment, CalendarEvent, Message, Thread } from '../lib/types'
 import { errorText, useMailActions } from './actions'
 import { replyAllRecipients, ReplyComposer } from './Composer'
@@ -140,17 +140,9 @@ function LoadedThread({ thread, onBack, embedded, onGone, markRead, nav }: { thr
     <TagPicker
       value={thread.tag}
       onChange={(tag) => actions.setTag(thread, tag)}
-      label="Tag this conversation"
-      trigger={(props) =>
-        // No tag yet: a tag icon among the actions. Once tagged, the tag itself takes its place.
-        thread.tag ? (
-          <button type="button" {...props} data-menu="tag" data-tag={thread.tag} className="tag tag--button" {...tooltip('Change tag', shortcuts ? 'l' : undefined)}>
-            {tagLabel(thread.tag)}
-          </button>
-        ) : (
-          <IconButton {...props} data-menu="tag" icon={TagIcon} label="Add a tag" shortcut={shortcuts ? 'l' : undefined} size={24} />
-        )
-      }
+      label="Colour this conversation"
+      // No colour yet: a tag icon among the actions. Once coloured, the colour takes its place.
+      trigger={colourTrigger(thread.tag, 'tag', shortcuts ? 'l' : undefined)}
     />
   )
 

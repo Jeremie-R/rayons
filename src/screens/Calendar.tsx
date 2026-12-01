@@ -9,7 +9,7 @@ import { keys, prefetch, useBackend, useQuery } from '../data/store'
 import { addDays, addMonths, dateKey, formatDay, formatMonth, formatMonthYear, parseDate, startOfDay, startOfMonth, startOfWeek } from '../lib/dates'
 import { useIsMobile, useShortcut } from '../lib/hooks'
 import { useSwipeStep } from '../lib/useSwipeStep'
-import { TAG_INFO } from '../lib/tags'
+import { tagLabel } from '../lib/tags'
 import { TAGS, type CalendarEvent, type TagId } from '../lib/types'
 
 type View = 'schedule' | 'day' | 'week' | 'month' | 'year'
@@ -234,15 +234,15 @@ export function CalendarScreen() {
       ) : (
         <IconButton icon={SearchIcon} label="Search events" shortcut="/" onClick={() => setSearching(true)} />
       )}
-      <Menu label="Filter" trigger={(props) => <IconButton {...props} icon={FilterIcon} label="Filter by tag or project" active={filtering} />}>
+      <Menu label="Filter" trigger={(props) => <IconButton {...props} icon={FilterIcon} label="Filter by colour or project" active={filtering} />}>
         {() => (
           <>
-            <MenuHeading>Tags</MenuHeading>
+            <MenuHeading>Colours</MenuHeading>
             {[...TAGS, 'none' as const].map((tag) => (
               <MenuItem key={tag} checked={tagFilter.has(tag)} onSelect={() => toggleTag(tag)}>
                 <span className="menu__tag">
                   <TagDot tag={tag === 'none' ? null : tag} title="" />
-                  {tag === 'none' ? 'no tag' : TAG_INFO[tag].label}
+                  {tagLabel(tag === 'none' ? null : tag)}
                 </span>
               </MenuItem>
             ))}

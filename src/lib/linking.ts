@@ -1,13 +1,13 @@
 import { tagLabel } from './tags'
 import type { Project, Tag } from './types'
 
-// A project and everything in it share one tag (see docs/ARCHITECTURE.md):
-// - The project leads. Whatever joins a tagged project takes its tag (and an event loses a
-//   colour of its own).
-// - Joining an untagged project with a tag gives that tag to the project, and so to the rest.
-// - Re-tagging something that's in a project re-tags the project, and so everything in it.
-// When that changes the tag of things other than the one you're acting on, or overrides a tag
-// you chose, the app asks first (`ask`, with the words for it in `question`).
+// A project and everything in it share one colour (see docs/ARCHITECTURE.md). In code a colour
+// is a "tag".
+// - The project leads. Whatever joins a coloured project takes its colour.
+// - Joining a project without a colour gives it yours, and so the rest of it.
+// - Changing the colour of something in a project changes the project's, and so everything's.
+// When that changes the colour of things other than the one you're acting on, or overrides a
+// colour you chose, the app asks first (`ask`, with the words for it in `question`).
 
 export type Plan =
   /** Nothing else to align: do just what was asked. */
@@ -23,11 +23,11 @@ type Linked = Pick<Project, 'name' | 'tag' | 'tags'>
 const othersThan = (project: Linked, tag: Tag, except: Tag = null) =>
   [...new Set([...(project.tag ? [project.tag] : []), ...project.tags])].filter((t) => t !== tag && t !== except)
 
-/** Something tagged `itemTag` (with a colour of its own, for an event) joins `project`. */
-export function planJoin(project: Linked, itemTag: Tag, hasColour = false): Plan {
+/** Something with the colour `itemTag` joins `project`. */
+export function planJoin(project: Linked, itemTag: Tag): Plan {
   if (project.tag) {
-    if (project.tag === itemTag && !hasColour) return { kind: 'plain' }
-    return { kind: 'item', tag: project.tag, ask: (itemTag !== null && itemTag !== project.tag) || hasColour }
+    if (project.tag === itemTag) return { kind: 'plain' }
+    return { kind: 'item', tag: project.tag, ask: itemTag !== null }
   }
   if (!itemTag) return { kind: 'plain' }
   return { kind: 'project', tag: itemTag, ask: othersThan(project, itemTag).length > 0 }
@@ -49,25 +49,25 @@ export function planProjectTag(project: Linked, to: Tag): Plan {
   return { kind: 'project', tag: to, ask }
 }
 
-const named = (tag: Tag) => (tag ? `“${tagLabel(tag)}”` : 'no tag')
+const named = (tag: Tag) => (tag ? tagLabel(tag).toLowerCase() : 'no colour')
 
 /** The words for the question a plan asks. `what` is "This conversation" or "This event". */
-export function question(plan: Plan, project: Linked, what: string, itemTag: Tag = null, hasColour = false) {
+export function question(plan: Plan, project: Linked, what: string, itemTag: Tag = null) {
   if (plan.kind === 'item') {
-    const change = itemTag && itemTag !== plan.tag ? `goes from ${named(itemTag)} to ${named(plan.tag)}` : `becomes ${named(plan.tag)}`
+    const change = itemTag && itemTag !== plan.tag ? `goes from ${named(itemTag)} to ${named(plan.tag)}` : `turns ${named(plan.tag)}`
     return {
-      title: `Take ${project.name}’s tag?`,
-      body: `${project.name} is tagged ${named(plan.tag)}, and everything in a project shares its tag. ${what} ${change}${hasColour ? ' and loses its own colour' : ''}.`,
-      confirm: `Add as ${tagLabel(plan.tag)}`,
+      title: `Take ${project.name}’s colour?`,
+      body: `${project.name} is ${named(plan.tag)}, and everything in a project shares its colour. ${what} ${change}.`,
+      confirm: `Add as ${named(plan.tag)}`,
     }
   }
   const tag = plan.kind === 'project' ? plan.tag : null
   const others = othersThan(project, tag, itemTag).map(named).join(', ')
   return {
-    title: tag ? `Tag all of ${project.name} ${named(tag)}?` : `Remove ${project.name}’s tag?`,
+    title: tag ? `Make all of ${project.name} ${named(tag)}?` : `Take ${project.name}’s colour off?`,
     body: tag
-      ? `Everything in a project shares its tag, so ${project.name} and all its mail and events become ${named(tag)}${others ? ` (some are ${others} now)` : ''}. Events lose any colour of their own.`
-      : `Everything in a project shares its tag, so all its mail and events lose theirs too.`,
-    confirm: tag ? `Tag all ${tagLabel(tag)}` : 'Remove tags',
+      ? `Everything in a project shares its colour, so ${project.name} and all its mail and events turn ${named(tag)}${others ? ` (some are ${others} now)` : ''}.`
+      : `Everything in a project shares its colour, so all its mail and events lose theirs too.`,
+    confirm: tag ? `Make all ${named(tag)}` : 'Remove colours',
   }
 }

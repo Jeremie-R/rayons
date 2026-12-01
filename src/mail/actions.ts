@@ -72,7 +72,7 @@ export function useMailActions() {
         const plan = project ? planRetag(project, thread.tag, tag) : { kind: 'plain' as const }
         if (project && plan.kind === 'project') {
           if (plan.ask && !(await confirm(question(plan, project, 'This conversation', thread.tag)))) return false
-          return run(thread.id, () => tagProject(project, tag), `${project.name}: everything tagged ${tagLabel(tag)}`)
+          return run(thread.id, () => tagProject(project, tag), tag ? `${project.name}: everything ${tagLabel(tag).toLowerCase()}` : `${project.name}: colours removed`)
         }
         patchLists(thread.id, { tag })
         return run(thread.id, () => backend.setThreadTag(thread.id, tag))
@@ -95,7 +95,7 @@ export function useMailActions() {
             // Linked events follow the mail, so calendars refresh too.
             invalidate(keys.events)
           },
-          projectId ? `Added to ${target?.name ?? 'project'}${plan.kind !== 'plain' ? `, tagged ${tagLabel(plan.tag)}` : ''}` : 'Removed from project',
+          projectId ? `Added to ${target?.name ?? 'project'}${plan.kind !== 'plain' ? `, now ${tagLabel(plan.tag).toLowerCase()}` : ''}` : 'Removed from project',
           // Undo takes it out again; a tag it took stays.
           retagged ? undefined : () => backend.setThreadProject(thread.id, thread.projectId),
         )

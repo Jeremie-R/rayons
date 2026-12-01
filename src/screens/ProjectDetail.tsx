@@ -3,18 +3,17 @@ import { useNavigate } from 'react-router'
 import connectorDot from '../assets/event-connector.svg'
 import { EventArt } from '../calendar/EventArt'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
-import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, ChevronDownIcon, CloseIcon, EditIcon, FolderIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, TagIcon, TrashIcon } from '../components/icons'
+import { AddEventIcon, ArchiveIcon, AttachmentIcon, BackIcon, ChevronDownIcon, CloseIcon, EditIcon, FolderIcon, InboxIcon, MailIcon, MoreIcon, PlusIcon, TrashIcon } from '../components/icons'
 import { Menu, MenuItem, MenuSeparator, useConfirm, useFeedback } from '../components/overlays'
-import { TagPicker } from '../components/pickers'
+import { colourTrigger, TagPicker } from '../components/pickers'
 import { Editor } from '../components/Editor'
-import { Button, EmptyState, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
+import { Button, EmptyState, ErrorNote, EventDot, IconButton, Loading } from '../components/ui'
 import { invalidate, keys, updateCached, useBackend, useQuery } from '../data/store'
 import { formatBytes, formatDay, formatTime, parseDate } from '../lib/dates'
 import { useAutosave, useIsMobile } from '../lib/hooks'
 import { asEditorHtml } from '../lib/html'
 import { planProjectTag, question } from '../lib/linking'
 import { useShortcut } from '../lib/shortcuts'
-import { tagLabel } from '../lib/tags'
 import type { CalendarEvent, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
 import { errorText } from '../mail/actions'
 import { ThreadList } from '../mail/ThreadList'
@@ -156,17 +155,9 @@ function LoadedProject({ project, threadId, onBack, switcher }: { project: Proje
           <TagPicker
             value={project.tag}
             onChange={(tag) => void setTag(tag)}
-            label="Tag this project"
-            trigger={(props) =>
-              // As in a conversation: a tag icon until there's a tag, then the tag itself.
-              project.tag ? (
-                <button type="button" {...props} data-menu="project-tag" data-tag={project.tag} className="tag tag--button" {...tooltip('Change tag', 'l')}>
-                  {tagLabel(project.tag)}
-                </button>
-              ) : (
-                <IconButton {...props} data-menu="project-tag" icon={TagIcon} label="Add a tag" shortcut="l" size={24} />
-              )
-            }
+            label="Colour this project"
+            // As in a conversation: a tag icon until there's a colour, then the colour itself.
+            trigger={colourTrigger(project.tag, 'project-tag', 'l')}
           />
           <IconButton icon={archived ? InboxIcon : ArchiveIcon} label={archived ? 'Make active again' : 'Archive project and its mail'} size={24} onClick={toggleArchived} />
           <Menu label="Project actions" trigger={(props) => <IconButton {...props} icon={MoreIcon} label="Project actions" size={24} />}>

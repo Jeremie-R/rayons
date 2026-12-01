@@ -409,7 +409,6 @@ export function createDemoBackend(): Backend {
       for (const event of data.events) {
         if (event.projectId !== id) continue
         event.tag = tag
-        delete event.colour
       }
       return done(undefined)
     },

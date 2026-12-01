@@ -3,12 +3,13 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { AddToProjectIcon, FilterIcon, ProjectsIcon } from '../components/icons'
 import { Dialog, Menu, MenuHeading, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
-import { Button, EmptyState, ErrorNote, IconButton, Loading, TagChip, TagDot, TagDots } from '../components/ui'
+import { ColourSwatches } from '../components/pickers'
+import { Button, EmptyState, ErrorNote, IconButton, Loading, TagDot, TagDots } from '../components/ui'
 import { ListEdge, useListHidden, useListWidth } from '../components/ResizeHandle'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { useShortcut } from '../lib/shortcuts'
 import { useIsMobile } from '../lib/hooks'
-import { projectTags, TAG_INFO } from '../lib/tags'
+import { projectTags, tagLabel } from '../lib/tags'
 import { TAGS, type Project, type Tag, type TagId } from '../lib/types'
 import { errorText } from '../mail/actions'
 import { ThreadView } from '../mail/ThreadView'
@@ -93,12 +94,12 @@ export function ProjectsScreen() {
                       Name
                     </MenuItem>
                     <MenuSeparator />
-                    <MenuHeading>With tag</MenuHeading>
+                    <MenuHeading>With colour</MenuHeading>
                     {TAGS.map((t) => (
                       <MenuItem key={t} checked={tag === t} onSelect={() => (setTag(tag === t ? null : t), close())}>
                         <span className="menu__tag">
                           <TagDot tag={t} title="" />
-                          {TAG_INFO[t].label}
+                          {tagLabel(t)}
                         </span>
                       </MenuItem>
                     ))}
@@ -114,7 +115,7 @@ export function ProjectsScreen() {
             ) : !data ? (
               <Loading label="Loading projects" />
             ) : projects.length === 0 ? (
-              <EmptyState title={showArchived ? 'No archived projects' : tag ? `No projects with ${tag}` : 'No projects yet'} icon={ProjectsIcon} art={!showArchived && !tag ? 'project' : undefined}>
+              <EmptyState title={showArchived ? 'No archived projects' : tag ? `No ${tagLabel(tag).toLowerCase()} projects` : 'No projects yet'} icon={ProjectsIcon} art={!showArchived && !tag ? 'project' : undefined}>
                 {!showArchived && !tag && 'A project gathers the mail, events, files and notes about one thing in your life.'}
               </EmptyState>
             ) : (
@@ -220,12 +221,8 @@ function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose
           <input className="field__input field__input--title" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="House move, Lisbon trip…" />
         </label>
         <div className="field">
-          <span className="field__label">Tag</span>
-          <div className="chips" role="radiogroup" aria-label="Tag">
-            {[...TAGS, null].map((t) => (
-              <TagChip key={t ?? 'none'} tag={t} active={tag === t} onClick={() => setTag(t)} />
-            ))}
-          </div>
+          <span className="field__label">Colour</span>
+          <ColourSwatches value={tag} onChange={setTag} />
         </div>
       </form>
     </Dialog>
