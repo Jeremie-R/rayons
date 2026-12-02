@@ -155,11 +155,36 @@ function useOpenLink() {
   }).current
 }
 
+/**
+ * How a mail fits the screen. Most mail is fluid and simply takes the width. Some is built for a
+ * fixed 600–700px: on a phone it is laid out at its own width and scaled down to fit, like
+ * Gmail does; pinch zooms it (just the mail, not the app) and a double tap switches between fit
+ * and actual size, with the mail panning sideways when zoomed in.
+ */
+interface Fit {
+  /** The width the mail lays itself out at (px), and its height at that width. */
+  width: number
+  height: number
+  /** Wider than the space it has. */
+  wide: boolean
+  /** The scale that fits it, and the one shown now. */
+  fit: number
+  scale: number
+  /** Zoomed by hand: kept when the mail re-measures (an image loading). */
+  zoomed: boolean
+}
+
+const MAX_SCALE = 2.5
+/** Mail wider than this is shown at this width and scrolls (a runaway line shouldn't shrink it to nothing). */
+const MAX_LAYOUT = 1400
+
 function HtmlBody({ html, text, translateTo, cacheKey }: { html: string; text: string; translateTo: string | null; cacheKey: string }) {
   const { resolved } = useTheme()
   const openLink = useOpenLink()
   const frame = useRef<HTMLIFrameElement>(null)
-  const [height, setHeight] = useState(120)
+  const box = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const fitRef = useRef<Fit>({ width: 0, height: 120, wide: false, fit: 1, scale: 1, zoomed: false })
   const [showQuoted, setShowQuoted] = useState(false)
   const [original, setOriginal] = useState(false)
   const [main, quoted] = useMemo(() => {
@@ -177,50 +202,158 @@ function HtmlBody({ html, text, translateTo, cacheKey }: { html: string; text: s
 
   useEffect(() => {
     const iframe = frame.current
-    if (!iframe) return
-    let observer: ResizeObserver | undefined
+    const outer = box.current
+    const inner = stage.current
+    if (!iframe || !outer || !inner) return
+    fitRef.current = { width: 0, height: 120, wide: false, fit: 1, scale: 1, zoomed: false }
+    let observers: ResizeObserver[] = []
+
+    /** Draws the current scale: the frame scaled, the stage sized to what it covers. */
+    const apply = () => {
+      const f = fitRef.current
+      if (f.wide) {
+        iframe.style.width = `${f.width}px`
+        iframe.style.transform = `scale(${f.scale})`
+        inner.style.width = `${Math.ceil(f.width * f.scale)}px`
+        inner.style.height = `${Math.ceil(f.height * f.scale)}px`
+      } else {
+        iframe.style.width = '100%'
+        iframe.style.transform = ''
+        inner.style.width = '100%'
+        inner.style.height = `${f.height}px`
+      }
+      iframe.style.height = `${f.height}px`
+      outer.classList.toggle('is-zoomed', f.wide && f.scale > f.fit + 0.01)
+    }
+
     const measure = () => {
       const doc = iframe.contentDocument
       if (!doc?.body) return
+      const space = outer.clientWidth
+      if (!space) return
+      // How wide does the mail insist on being, given the space there is?
+      iframe.style.transform = ''
+      iframe.style.width = `${space}px`
+      const width = Math.min(MAX_LAYOUT, Math.max(space, doc.documentElement.scrollWidth))
+      const wide = width > space + 4
+      iframe.style.width = `${wide ? width : space}px`
       // The document is at least as tall as the frame, so measure with the frame folded to
       // nothing; otherwise hiding the quoted history again would never shrink it.
-      const update = () => {
-        const kept = iframe.style.height
-        iframe.style.height = '0px'
-        const next = Math.ceil(doc.documentElement.scrollHeight) + 2
-        iframe.style.height = kept
-        setHeight(next)
-      }
-      update()
-      observer?.disconnect()
-      observer = new ResizeObserver(update)
-      observer.observe(doc.body)
+      iframe.style.height = '0px'
+      const height = Math.ceil(doc.documentElement.scrollHeight) + 2
+      const fit = wide ? space / width : 1
+      const before = fitRef.current
+      const scale = before.zoomed && wide ? Math.min(MAX_SCALE, Math.max(fit, before.scale)) : fit
+      fitRef.current = { width, height, wide, fit, scale, zoomed: before.zoomed && wide }
+      // A wide mail handles pinches itself (see below), so the browser doesn't zoom the page.
+      doc.documentElement.style.touchAction = wide ? 'pan-x pan-y' : ''
+      apply()
+    }
+
+    /** Zooms to `scale`, keeping the point at `x` (in the mail's own pixels) under the finger at `fingerX` (in the box). */
+    const zoomTo = (scale: number, x: number, fingerX: number) => {
+      const f = fitRef.current
+      const next = Math.min(MAX_SCALE, Math.max(f.fit, scale))
+      fitRef.current = { ...f, scale: next, zoomed: Math.abs(next - f.fit) > 0.01 }
+      apply()
+      outer.scrollLeft = x * next - fingerX
+    }
+
+    const listen = (doc: Document) => {
       doc.addEventListener('click', (event) => {
         const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
         if (!link || link.getAttribute('href')?.startsWith('#')) return
         event.preventDefault()
         openLink(link.href)
       })
+      // Touches inside the frame are in the mail's own pixels.
+      const fingerX = (clientX: number) => iframe.getBoundingClientRect().left + clientX * fitRef.current.scale - outer.getBoundingClientRect().left
+      let pinch: { distance: number; scale: number } | null = null
+      let lastTap = { at: 0, x: 0, y: 0 }
+      const between = (touches: TouchList) => ({
+        distance: Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY),
+        x: (touches[0].clientX + touches[1].clientX) / 2,
+      })
+      doc.addEventListener(
+        'touchstart',
+        (event) => {
+          if (!fitRef.current.wide || event.touches.length !== 2) return
+          pinch = { distance: between(event.touches).distance || 1, scale: fitRef.current.scale }
+        },
+        { passive: true },
+      )
+      doc.addEventListener(
+        'touchmove',
+        (event) => {
+          if (!pinch || event.touches.length !== 2) return
+          event.preventDefault()
+          const now = between(event.touches)
+          zoomTo((pinch.scale * now.distance) / pinch.distance, now.x, fingerX(now.x))
+        },
+        { passive: false },
+      )
+      doc.addEventListener('touchend', (event) => {
+        if (pinch) {
+          if (event.touches.length < 2) pinch = null
+          return
+        }
+        if (!fitRef.current.wide || event.touches.length > 0 || event.changedTouches.length !== 1) return
+        const touch = event.changedTouches[0]
+        const now = Date.now()
+        const close = Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y) < 30
+        if (now - lastTap.at < 320 && close) {
+          // Double tap: actual size where you tapped, or back to fit.
+          const f = fitRef.current
+          event.preventDefault()
+          zoomTo(f.scale > f.fit + 0.01 ? f.fit : Math.max(1, f.fit * 2), touch.clientX, fingerX(touch.clientX))
+          lastTap = { at: 0, x: 0, y: 0 }
+        } else {
+          lastTap = { at: now, x: touch.clientX, y: touch.clientY }
+        }
+      })
     }
-    iframe.addEventListener('load', measure)
+
+    const load = () => {
+      const doc = iframe.contentDocument
+      if (!doc?.body) return
+      measure()
+      observers.forEach((observer) => observer.disconnect())
+      // Images loading change the mail's size; the box changes with the window (or a phone turning).
+      const onMail = new ResizeObserver(() => measure())
+      onMail.observe(doc.body)
+      let lastSpace = outer.clientWidth
+      const onBox = new ResizeObserver(() => {
+        if (outer.clientWidth === lastSpace) return
+        lastSpace = outer.clientWidth
+        measure()
+      })
+      onBox.observe(outer)
+      observers = [onMail, onBox]
+      listen(doc)
+    }
+    iframe.addEventListener('load', load)
     return () => {
-      iframe.removeEventListener('load', measure)
-      observer?.disconnect()
+      iframe.removeEventListener('load', load)
+      observers.forEach((observer) => observer.disconnect())
     }
   }, [srcDoc])
 
   return (
     <>
       {translateTo && <TranslationNote state={translation} target={translateTo} original={original} onToggle={() => setOriginal((v) => !v)} />}
-      <iframe
-        ref={frame}
-        className={`message__frame ${resolved === 'dark' ? 'is-paper' : ''}`}
-        title="Message"
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-        referrerPolicy="no-referrer"
-        srcDoc={srcDoc}
-        style={{ height }}
-      />
+      <div ref={box} className="message__frame-box">
+        <div ref={stage} className="message__frame-stage" style={{ height: 120 }}>
+          <iframe
+            ref={frame}
+            className={`message__frame ${resolved === 'dark' ? 'is-paper' : ''}`}
+            title="Message"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+            srcDoc={srcDoc}
+            style={{ height: 120 }}
+          />
+        </div>
+      </div>
       {quoted && <QuotedToggle open={showQuoted} onToggle={() => setShowQuoted((v) => !v)} />}
     </>
   )
