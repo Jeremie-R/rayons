@@ -879,9 +879,10 @@
   color: var(--accent);
 }
 
-.event-view__notes span {
+.event-view__notes .linked-text {
   white-space: pre-wrap;
   color: var(--ink-muted);
+  min-width: 0;
 }
 
 .event-view__links {

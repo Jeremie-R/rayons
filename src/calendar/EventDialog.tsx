@@ -5,12 +5,14 @@ import { ClockIcon, CloseIcon, EditIcon, FolderIcon, LinkIcon, LocationIcon, Mai
 import { DateField, Select, TimeField } from '../components/fields'
 import { useConfirm, useFeedback } from '../components/overlays'
 import { Dialog } from '../components/overlays'
+import { LinkChip, LinkedText } from '../components/LinkedText'
 import { ColourSwatches } from '../components/pickers'
 import { Button, IconButton, tooltip } from '../components/ui'
 import { invalidate, keys, useBackend, useQuery } from '../data/store'
 import { addDays, dateKey, parseDate, toLocalIso } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
 import { htmlToText } from '../lib/html'
+import { descriptionText, isUrl, openExternal, splitLinks } from '../lib/links'
 import { planJoin, planRetag, question } from '../lib/linking'
 import { projectTag } from '../lib/tags'
 import { ART_LABELS, ART_THEMES, ArtFor, artFor, EventArt } from './EventArt'
@@ -231,20 +233,32 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
         <ClockIcon size={16} />
         <span>{whenText(event)}</span>
       </p>
-      {event.location && (
-        <p className="event-view__row">
-          <LocationIcon size={16} />
-          <a href={mapsLink(event.location)} target="_blank" rel="noopener noreferrer" {...tooltip('Open in Google Maps')}>
-            {event.location}
-          </a>
-        </p>
-      )}
-      {looksLikePlace(event.location) && <MapPreview place={event.location} />}
+      {event.location &&
+        (isUrl(event.location) ? (
+          // A meeting link or web page as the place: open it, not a map search for it.
+          <p className="event-view__row">
+            <LinkIcon size={16} />
+            <LinkChip url={splitLinks(event.location.trim()).find((piece) => typeof piece !== 'string')?.url ?? event.location.trim()} />
+          </p>
+        ) : (
+          <p className="event-view__row">
+            <LocationIcon size={16} />
+            {placeLinks(event.location).length > 0 ? (
+              // Words and links mixed ("Room 3, https://meet…"): the words as they are, the links as chips.
+              <LinkedText text={event.location} />
+            ) : (
+              <a href={mapsLink(event.location)} target="_blank" rel="noopener noreferrer" onClick={(e) => (e.preventDefault(), openExternal(mapsLink(event.location)))} {...tooltip('Open in Google Maps')}>
+                {event.location}
+              </a>
+            )}
+          </p>
+        ))}
+      {placeLinks(event.location).length === 0 && looksLikePlace(event.location) && <MapPreview place={event.location} />}
       {event.description && (
-        <p className="event-view__row event-view__notes">
+        <div className="event-view__row event-view__notes">
           <NotesIcon size={16} />
-          <span>{event.description}</span>
-        </p>
+          <LinkedText text={descriptionText(event.description)} />
+        </div>
       )}
       {(project || event.threadId) && (
         <div className="event-view__links">
@@ -630,6 +644,8 @@ function EventForm({ editing, onClose, wide, onDirtyChange }: { editing: EventEd
   )
 }
 
+/** Links written into a place ("Room 3 https://meet.google.com/…"): shown as chips beside it. */
+const placeLinks = (location: string) => splitLinks(location).flatMap((piece) => (typeof piece === 'string' ? [] : [piece.url]))
 /** "Rosengatan 12", "Café Saturnus, Malmö": worth a map. "Home", a meeting link: not. */
 const looksLikePlace = (location: string) => {
   const text = location.trim()

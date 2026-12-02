@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useConfirm, useFeedback } from '../components/overlays'
 import { invalidate, keys, updateCached, useBackend } from '../data/store'
 import { planJoin, planRetag, question } from '../lib/linking'
+import { openExternal } from '../lib/links'
 import { tagLabel } from '../lib/tags'
 import type { Project, Tag, ThreadSummary } from '../lib/types'
 
@@ -122,7 +123,7 @@ export function useMailActions() {
         try {
           const result = await backend.unsubscribe(thread.id)
           if ('open' in result) {
-            window.open(result.open, '_blank', 'noopener,noreferrer')
+            openExternal(result.open)
             notify('Finish unsubscribing on the page that just opened')
           } else {
             notify(`Unsubscribed from ${thread.from.name || thread.from.email}`)

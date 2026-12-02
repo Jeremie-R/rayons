@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { withShortLinks } from '../lib/links'
 import { addDays, dateKey, formatLongDay, formatMonthYear, formatTime, formatWeekday, isSameDay, minutesIntoDay, parseDate, startOfMonth, startOfWeek } from '../lib/dates'
 import type { CalendarEvent, EventDraft, Project } from '../lib/types'
 import { eventRange, eventsOnDay, HOUR_HEIGHT, isBanner, layoutBanners, layoutDay } from './layout'
@@ -495,7 +496,7 @@ export function Schedule({ from, days, events, onOpen, projects, onMore }: Omit<
                   <span className="schedule__what">
                     <span className="medium">{event.title}</span>
                     {(event.location || event.projectId) && (
-                      <span className="muted schedule__meta">{[projectName(event.projectId), event.location].filter(Boolean).join(' · ')}</span>
+                      <span className="muted schedule__meta">{[projectName(event.projectId), event.location && withShortLinks(event.location)].filter(Boolean).join(' · ')}</span>
                     )}
                   </span>
                 </button>

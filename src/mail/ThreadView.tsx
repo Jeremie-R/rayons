@@ -10,6 +10,7 @@ import { formatDay, formatListDate, formatTime, parseDate } from '../lib/dates'
 import { guessDate } from '../lib/guessDate'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
+import { withShortLinks } from '../lib/links'
 import { projectTag } from '../lib/tags'
 import type { Attachment, CalendarEvent, Message, Thread } from '../lib/types'
 import { errorText, useMailActions } from './actions'
@@ -342,7 +343,7 @@ function CalendarRail({ events, onOpen, onAdd }: { events: CalendarEvent[]; onOp
                   {!event.allDay && <span className="muted"> · {formatTime(start)}</span>}
                 </span>
                 <span className="rail-event__title">{event.title}</span>
-                {event.location && <span className="rail-event__where muted">{event.location}</span>}
+                {event.location && <span className="rail-event__where muted">{withShortLinks(event.location)}</span>}
               </button>
             </li>
           )

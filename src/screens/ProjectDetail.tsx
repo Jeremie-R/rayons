@@ -12,6 +12,7 @@ import { invalidate, keys, updateCached, useBackend, useQuery } from '../data/st
 import { formatBytes, formatDay, formatTime, parseDate } from '../lib/dates'
 import { useAutosave, useIsMobile } from '../lib/hooks'
 import { asEditorHtml } from '../lib/html'
+import { descriptionText, openExternal, withShortLinks } from '../lib/links'
 import { planProjectTag, question } from '../lib/linking'
 import { useShortcut } from '../lib/shortcuts'
 import type { CalendarEvent, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
@@ -258,7 +259,9 @@ function EventCard({ event, past, onOpen }: { event: CalendarEvent; past: boolea
         </span>
       </span>
       <span className="event-card__title">{event.title}</span>
-      {event.location && <span className="event-card__where">{event.location}</span>}
+      {/* The card opens the event, where links can be clicked; here they're just their names. */}
+      {event.location && <span className="event-card__where">{withShortLinks(event.location)}</span>}
+      {event.description && <span className="event-card__notes">{withShortLinks(descriptionText(event.description))}</span>}
     </button>
   )
 }
@@ -289,7 +292,7 @@ function FilesSection({ project }: { project: Project }) {
   const open = async (file: ProjectFile) => {
     try {
       const url = file.source === 'mail' && file.messageId && file.attachmentId ? await backend.attachmentUrl(file.messageId, file.attachmentId, file.name, file.mimeType) : await backend.fileUrl(file)
-      window.open(url, '_blank', 'noopener')
+      openExternal(url)
     } catch (error) {
       notify(errorText(error), { tone: 'error' })
     }

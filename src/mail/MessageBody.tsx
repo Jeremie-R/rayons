@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { openExternal } from '../lib/links'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MoreIcon, TranslateIcon } from '../components/icons'
 import { tooltip } from '../components/ui'
@@ -149,7 +150,7 @@ function useOpenLink() {
         .map((email) => ({ name: '', email }))
       ref.current.open({ to, subject: url.searchParams.get('subject') ?? '' })
     } else if (url.protocol === 'https:' || url.protocol === 'http:') {
-      window.open(url.href, '_blank', 'noopener,noreferrer')
+      openExternal(url.href)
     }
   }).current
 }
