@@ -18,21 +18,26 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * Asks the server (api/widget) for the unread count and today's events, keeps the answer and
- * redraws the widgets. Every 30 minutes while there are widgets, and right away when the app
- * hands over a key or goes to the background.
+ * redraws the widgets: as often as Settings → Widgets says (30 minutes unless changed), just after
+ * midnight for the new day, and right away when the app hands over a key or goes to the
+ * background.
  */
 public class WidgetSync extends Worker {
 
     private static final String PERIODIC = "rayons-widgets";
     private static final String ONCE = "rayons-widgets-now";
+    private static final String MIDNIGHT = "rayons-widgets-midnight";
 
     public WidgetSync(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -42,9 +47,18 @@ public class WidgetSync extends Worker {
         return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
     }
 
+    private static PeriodicWorkRequest periodic(Context context) {
+        return new PeriodicWorkRequest.Builder(WidgetSync.class, WidgetStore.refreshMinutes(context), TimeUnit.MINUTES).setConstraints(online()).build();
+    }
+
     static void schedule(Context context) {
-        PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(WidgetSync.class, 30, TimeUnit.MINUTES).setConstraints(online()).build();
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request);
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic(context));
+        midnight(context);
+    }
+
+    /** After the refresh rate changed. */
+    static void reschedule(Context context) {
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic(context));
     }
 
     static void now(Context context) {
@@ -52,9 +66,21 @@ public class WidgetSync extends Worker {
         WorkManager.getInstance(context).enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE, request);
     }
 
+    /** One run a minute after midnight, so the new day's date and events show. */
+    private static void midnight(Context context) {
+        ZonedDateTime now = ZonedDateTime.now();
+        ZonedDateTime next = now.toLocalDate().plusDays(1).atStartOfDay(now.getZone()).plusMinutes(1);
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(WidgetSync.class)
+            .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
+            .build();
+        WorkManager.getInstance(context).enqueueUniqueWork(MIDNIGHT, ExistingWorkPolicy.REPLACE, request);
+    }
+
     static void cancel(Context context) {
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC);
-        WorkManager.getInstance(context).cancelUniqueWork(ONCE);
+        WorkManager manager = WorkManager.getInstance(context);
+        manager.cancelUniqueWork(PERIODIC);
+        manager.cancelUniqueWork(ONCE);
+        manager.cancelUniqueWork(MIDNIGHT);
     }
 
     @NonNull
@@ -64,18 +90,20 @@ public class WidgetSync extends Worker {
         SharedPreferences prefs = WidgetStore.prefs(context);
         String token = prefs.getString(WidgetStore.TOKEN, null);
         String api = prefs.getString(WidgetStore.API, WidgetStore.WEBSITE);
-        if (token == null) {
-            Widgets.updateAll(context);
-            return Result.success();
-        }
+        // The day changed (or is about to be shown): redraw the date even before the answer.
+        Widgets.updateAll(context);
+        if (token == null) return Result.success();
+        midnight(context);
         HttpURLConnection connection = null;
         try {
             ZoneId zone = ZoneId.systemDefault();
             LocalDate today = LocalDate.now(zone);
+            // Full RFC 3339 times, seconds included: Google Calendar refuses "…T00:00+01:00".
+            DateTimeFormatter full = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
             JSONObject body = new JSONObject()
                 .put("action", "today")
-                .put("from", today.atStartOfDay(zone).toOffsetDateTime().toString())
-                .put("to", today.plusDays(1).atStartOfDay(zone).toOffsetDateTime().toString());
+                .put("from", today.atStartOfDay(zone).toOffsetDateTime().format(full))
+                .put("to", today.plusDays(1).atStartOfDay(zone).toOffsetDateTime().format(full));
 
             connection = (HttpURLConnection) new URL(api + "/api/widget").openConnection();
             connection.setRequestMethod("POST");
@@ -106,9 +134,10 @@ public class WidgetSync extends Worker {
                 .putInt(WidgetStore.UNREAD, answer.optInt("unread", 0))
                 .putString(WidgetStore.EVENTS, events.toString())
                 .putString(WidgetStore.DAY, today.toString())
-                .putInt(WidgetStore.INDEX, Widgets.firstUpcoming(events))
+                .putLong(WidgetStore.UPDATED, System.currentTimeMillis())
                 .putString(WidgetStore.STATE, "ok")
                 .apply();
+            Widgets.resetIndex(context);
             Widgets.updateAll(context);
             return Result.success();
         } catch (Exception error) {

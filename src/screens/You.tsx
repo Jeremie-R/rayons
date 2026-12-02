@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Select } from '../components/fields'
 import { Illustration } from '../components/Illustration'
 import { ShortcutList } from '../components/GlobalShortcuts'
-import { AppearanceIcon, BackIcon, ContactsIcon, InfoIcon, KeyboardIcon, NextIcon, SignOutIcon, TagIcon, TranslateIcon, UserIcon } from '../components/icons'
+import { AppearanceIcon, WidgetsIcon, BackIcon, ContactsIcon, InfoIcon, KeyboardIcon, NextIcon, SignOutIcon, TagIcon, TranslateIcon, UserIcon } from '../components/icons'
 import { useFeedback } from '../components/overlays'
 import { Avatar, Button, IconButton, Segmented, TagDot } from '../components/ui'
 import { useIsMobile } from '../lib/hooks'
@@ -12,7 +12,9 @@ import { tagLabel } from '../lib/tags'
 import { useTheme } from '../lib/theme'
 import { languageName, LANGUAGES, setTargetLanguage, targetLanguage } from '../lib/translate'
 import { TAGS } from '../lib/types'
+import { isNative } from '../lib/native'
 import { ContactsPanel } from './ContactsPanel'
+import { WidgetsPanel } from './WidgetsPanel'
 
 // Settings, in sections: a list on the left, the chosen section on the right (/you/<section>).
 // On a phone the list comes first and a section opens on its own screen.
@@ -32,6 +34,8 @@ const SECTIONS: Section[] = [
   { id: 'appearance', label: 'Appearance', about: 'How Rayons looks on this device.', icon: AppearanceIcon, render: () => <AppearanceSection /> },
   { id: 'translation', label: 'Translation', about: 'The language mail is translated into.', icon: TranslateIcon, render: () => <TranslationSection /> },
   { id: 'colours', label: 'Colours', about: 'Mark mail, events and projects. What each means is up to you.', icon: TagIcon, render: () => <ColoursSection /> },
+  // The Android app's home-screen widgets: only inside the app.
+  ...(isNative ? [{ id: 'widgets', label: 'Widgets', about: 'The unread-mail and today widgets on your home screen.', icon: WidgetsIcon, render: () => <WidgetsPanel /> }] : []),
   { id: 'keyboard', label: 'Keyboard', about: 'Every shortcut. Press ? anywhere to see them.', icon: KeyboardIcon, render: () => <ShortcutList /> },
   { id: 'about', label: 'About', about: 'Rayons, and what it keeps.', icon: InfoIcon, render: () => <AboutSection /> },
 ]

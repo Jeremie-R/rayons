@@ -53,10 +53,11 @@ export function POST(request: Request) {
       case 'today': {
         if (!validTime(body.from) || !validTime(body.to)) throw new HttpError(400, 'bad_request', 'Unknown dates.')
         const google = googleClient(await accountFor(await deviceUser(request)))
-        const [inbox, events] = await Promise.all([
-          google.request<{ threadsUnread?: number }>(`${GMAIL}/labels/INBOX`),
-          listEvents(google, body.from, body.to),
-        ])
+        // Google Calendar wants full RFC 3339 times (with seconds); "…T00:00+01:00" is refused,
+        // and a refused calendar reads as empty. So: the same instants, written out in full.
+        const from = new Date(body.from).toISOString()
+        const to = new Date(body.to).toISOString()
+        const [inbox, events] = await Promise.all([google.request<{ threadsUnread?: number }>(`${GMAIL}/labels/INBOX`), listEvents(google, from, to)])
         return json({
           unread: inbox.threadsUnread ?? 0,
           events: events.map((event) => ({ title: event.title, start: event.start, end: event.end, allDay: event.allDay, colour: event.tag })),

@@ -22,11 +22,13 @@
             android:importantForAccessibility="noHideDescendants">
 
             <ImageView
+                android:id="@+id/shape"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:src="@drawable/widget_scallop_unread" />
 
             <ImageView
+                android:id="@+id/mark"
                 android:layout_width="26dp"
                 android:layout_height="26dp"
                 android:layout_gravity="center"

@@ -36,15 +36,23 @@ means adding that key's SHA-256 there, or sign-in replies won't open the app dir
 
 `android/app/src/main/java/com/roberrini/rayons/`:
 
-- **Unread mail** (`UnreadWidget`): "12 unread"; opens the inbox.
-- **Today** (`TodayWidget`): the date and today's events, one at a time with ⌃⌄; opens the calendar.
+- **Unread mail** (`UnreadWidget`): "12 unread", or "All read"; opens the inbox.
+- **Today** (`TodayWidget`): the date and today's events, one at a time with the small arrows on
+  the right (it starts at the next one not over yet); opens the calendar.
 
 Colours come from the phone (Material You, `res/values-v31/widget_colors.xml`) and follow light
 and dark; older phones get Rayons' own (`res/values/widget_colors.xml`).
 
+**Settings → Widgets** (shown only in the app, `src/screens/WidgetsPanel.tsx`): each widget's
+colour (the phone's, or one of Rayons' eight, painted light or dark with
+`RemoteViews.setColorStateList`), how often they refresh (15 minutes to 2 hours), whether Today
+lists all-day events, when they last updated and a "Refresh now". Saved on the phone
+(`WidgetStore`), kept across sign-outs.
+
 Widgets run while the app is closed, so they don't share its sign-in (Supabase refresh tokens are
 single-use). When you sign in, the app asks `api/widget` for a **device key** (`register`); the
 phone keeps it, the server keeps only its SHA-256 (`device_tokens`). `WidgetSync` (WorkManager)
-sends it to `api/widget` (`today`) every 30 minutes, when the app goes to the background, and
-when a widget is added; the answer is the inbox's unread count and today's events. Signing out
+sends it to `api/widget` (`today`) at the chosen rate, a minute after midnight (for the new day),
+when the app goes to the background, and when a widget is added. Times go out in full RFC 3339
+(with seconds): Google Calendar refuses "…T00:00+01:00", which once left Today empty; the answer is the inbox's unread count and today's events. Signing out
 in the app deletes the key on both sides.

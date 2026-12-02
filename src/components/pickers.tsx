@@ -61,9 +61,23 @@ export function colourTrigger(tag: Tag, menu: string, shortcut?: string): Trigge
     )
 }
 
-/** The colours as swatches, then "none". Arrow keys move between them, like radio buttons. */
-export function ColourSwatches({ value, onChange, disabled }: { value: Tag; onChange: (tag: Tag) => void; disabled?: boolean }) {
+/**
+ * The colours as swatches, then "none". Arrow keys move between them, like radio buttons.
+ * `none` renames that last one and gives it a class (the widgets' "Phone colours").
+ */
+export function ColourSwatches({
+  value,
+  onChange,
+  disabled,
+  none,
+}: {
+  value: Tag
+  onChange: (tag: Tag) => void
+  disabled?: boolean
+  none?: { label: string; className: string }
+}) {
   const options: Tag[] = [...TAGS, null]
+  const labelOf = (tag: Tag) => (tag ? tagLabel(tag) : (none?.label ?? tagLabel(null)))
   return (
     <div
       className="swatches"
@@ -85,13 +99,13 @@ export function ColourSwatches({ value, onChange, disabled }: { value: Tag; onCh
           type="button"
           role="radio"
           aria-checked={value === tag}
-          aria-label={tagLabel(tag)}
+          aria-label={labelOf(tag)}
           tabIndex={value === tag ? 0 : -1}
           disabled={disabled}
-          className={`swatch ${tag ? '' : 'swatch--none'}`}
+          className={`swatch ${tag ? '' : (none?.className ?? 'swatch--none')}`}
           data-tag={tag ?? 'none'}
           onClick={() => onChange(tag)}
-          {...tooltip(tagLabel(tag))}
+          {...tooltip(labelOf(tag))}
         >
           {value === tag && <CheckIcon size={14} aria-hidden="true" />}
         </button>

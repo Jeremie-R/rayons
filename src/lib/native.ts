@@ -14,6 +14,27 @@ export const ANDROID_PACKAGE = 'com.roberrini.rayons'
 /** An address on our server: relative on the web, the website's in the app. */
 export const serverUrl = (path: string) => `${isNative ? PUBLIC_ORIGIN : ''}${path}`
 
+/** "phone": the phone's own colours (Material You); or one of Rayons' colours. */
+export type WidgetColour = 'phone' | 'pink' | 'blue' | 'coral' | 'mint' | 'yellow' | 'red' | 'purple' | 'sky'
+
+export interface WidgetSettings {
+  unreadColour: WidgetColour
+  todayColour: WidgetColour
+  /** 15, 30, 60 or 120. */
+  refreshMinutes: number
+  showAllDay: boolean
+}
+
+export interface WidgetStatus extends WidgetSettings {
+  signedIn: boolean
+  /** "ok", "signedOut", "error", or "" before the first refresh. */
+  state: string
+  /** When the widgets last got an answer (ms), or 0. */
+  updatedAt: number
+  unreadPlaced: number
+  todayPlaced: number
+}
+
 /** The home-screen widgets (android/…/WidgetsPlugin.java): a device key so they can ask the server on their own. */
 interface WidgetsPlugin {
   hasDevice(options: { userId: string }): Promise<{ value: boolean }>
@@ -22,6 +43,8 @@ interface WidgetsPlugin {
   clear(): Promise<{ token: string | null }>
   /** Fetches fresh numbers for the widgets now. */
   refresh(): Promise<void>
+  getSettings(): Promise<WidgetStatus>
+  setSettings(settings: Partial<WidgetSettings>): Promise<void>
 }
 
 export const Widgets = registerPlugin<WidgetsPlugin>('RayonsWidgets')

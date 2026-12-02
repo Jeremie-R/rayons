@@ -6,21 +6,25 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.net.Uri;
+import android.os.Build;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Draws the two widgets from what WidgetStore holds. Their colours come from the phone's own
- * theme (Material You on Android 12 and later, see res/values-v31/colors.xml) and follow light
- * and dark.
+ * Draws the two widgets from what WidgetStore holds. Colours: the phone's own (Material You on
+ * Android 12 and later, res/values-v31/widget_colors.xml), or one of Rayons' colours chosen in
+ * Settings → Widgets. Both follow light and dark.
  */
 final class Widgets {
 
@@ -28,6 +32,25 @@ final class Widgets {
     static final String NEXT = "com.roberrini.rayons.widget.NEXT";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    /** Rayons' colours (src/styles/flat.css). */
+    private static final Map<String, Integer> FILLS = new HashMap<>();
+
+    static {
+        FILLS.put("pink", 0xFFFF8DBB);
+        FILLS.put("blue", 0xFFA8B4F8);
+        FILLS.put("coral", 0xFFFF9E82);
+        FILLS.put("mint", 0xFF86D4B8);
+        FILLS.put("yellow", 0xFFFFD54F);
+        FILLS.put("red", 0xFFF45B5B);
+        FILLS.put("purple", 0xFFC690F0);
+        FILLS.put("sky", 0xFF7FD0F2);
+    }
+
+    private static final int INK = 0xFF17161A;
+    private static final int PAPER = 0xFFFFFFFF;
+    private static final int NIGHT = 0xFF1B1B1F;
+    private static final int NIGHT_INK = 0xFFF1F1F3;
 
     private Widgets() {}
 
@@ -55,6 +78,37 @@ final class Widgets {
         return PendingIntent.getBroadcast(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    // Colours ---------------------------------------------------------------------------------
+
+    private static int mix(int a, int b, float amountOfA) {
+        float t = Math.max(0f, Math.min(1f, amountOfA));
+        int r = Math.round(((a >> 16) & 0xFF) * t + ((b >> 16) & 0xFF) * (1 - t));
+        int g = Math.round(((a >> 8) & 0xFF) * t + ((b >> 8) & 0xFF) * (1 - t));
+        int bl = Math.round((a & 0xFF) * t + (b & 0xFF) * (1 - t));
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    private static void tint(RemoteViews views, int id, String method, int light, int dark) {
+        views.setColorStateList(id, method, ColorStateList.valueOf(light), ColorStateList.valueOf(dark));
+    }
+
+    /**
+     * Paints a widget in one of Rayons' colours, light and dark. "phone" (or an older Android,
+     * where this can't follow light and dark) keeps the layout's own colours.
+     */
+    private static void paint(RemoteViews views, String colour, int[] tinted, int[] texts, int[] muted, int[] accents) {
+        Integer fill = FILLS.get(colour);
+        if (fill == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        tint(views, android.R.id.background, "setBackgroundTintList", mix(fill, PAPER, 0.34f), mix(fill, NIGHT, 0.24f));
+        for (int id : tinted) tint(views, id, "setImageTintList", fill, mix(fill, NIGHT, 0.6f));
+        for (int id : texts) tint(views, id, "setTextColor", INK, NIGHT_INK);
+        for (int id : muted) tint(views, id, "setTextColor", mix(INK, fill, 0.72f), mix(fill, NIGHT_INK, 0.55f));
+        for (int id : accents) {
+            boolean text = id == R.id.day;
+            tint(views, id, text ? "setTextColor" : "setImageTintList", INK, mix(fill, NIGHT_INK, 0.4f));
+        }
+    }
+
     // Unread mail -------------------------------------------------------------------------------
 
     static RemoteViews unread(Context context) {
@@ -70,7 +124,7 @@ final class Widgets {
             title = "Inbox";
             subtitle = "Checking…";
         } else if (count == 0) {
-            title = "No unread mail";
+            title = "All read";
             subtitle = "Inbox";
         } else {
             title = count + " unread";
@@ -80,10 +134,25 @@ final class Widgets {
         views.setTextViewText(R.id.subtitle, subtitle);
         views.setContentDescription(android.R.id.background, title + ", " + subtitle);
         views.setOnClickPendingIntent(android.R.id.background, open(context, "/inbox", 1));
+        paint(views, prefs.getString(WidgetStore.UNREAD_COLOUR, "phone"), new int[] { R.id.shape }, new int[] { R.id.title }, new int[] { R.id.subtitle }, new int[] { R.id.mark });
         return views;
     }
 
     // Today ---------------------------------------------------------------------------------------
+
+    /** Today's events as the widget shows them (without all-day ones, if so chosen). */
+    static JSONArray events(Context context) {
+        SharedPreferences prefs = WidgetStore.prefs(context);
+        if (!LocalDate.now().toString().equals(prefs.getString(WidgetStore.DAY, ""))) return new JSONArray();
+        JSONArray all = parse(prefs.getString(WidgetStore.EVENTS, "[]"));
+        if (prefs.getBoolean(WidgetStore.ALL_DAY, true)) return all;
+        JSONArray timed = new JSONArray();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject event = all.optJSONObject(i);
+            if (event != null && !event.optBoolean("allDay")) timed.put(event);
+        }
+        return timed;
+    }
 
     static RemoteViews today(Context context) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_today);
@@ -93,13 +162,18 @@ final class Widgets {
         views.setTextViewText(R.id.day, String.valueOf(today.getDayOfMonth()));
         views.setOnClickPendingIntent(android.R.id.background, open(context, "/calendar", 2));
 
-        JSONArray events = today.toString().equals(prefs.getString(WidgetStore.DAY, "")) ? parse(prefs.getString(WidgetStore.EVENTS, "[]")) : new JSONArray();
+        boolean fresh = today.toString().equals(prefs.getString(WidgetStore.DAY, ""));
+        JSONArray events = events(context);
         int count = events.length();
         String title;
         String subtitle;
         if (!WidgetStore.signedIn(context)) {
             title = "Rayons";
             subtitle = "Open to sign in";
+        } else if (!fresh) {
+            // A new day, not fetched yet: don't claim it's empty.
+            title = date;
+            subtitle = "Checking…";
         } else if (count == 0) {
             title = "No events today";
             subtitle = date;
@@ -108,8 +182,8 @@ final class Widgets {
             JSONObject event = events.optJSONObject(index);
             title = event.optString("title", "(no title)");
             subtitle = when(event) + (count > 1 ? " · " + (index + 1) + " of " + count : "");
-            views.setInt(R.id.previous, "setImageAlpha", index > 0 ? 255 : 80);
-            views.setInt(R.id.next, "setImageAlpha", index < count - 1 ? 255 : 80);
+            views.setInt(R.id.previous, "setImageAlpha", index > 0 ? 255 : 70);
+            views.setInt(R.id.next, "setImageAlpha", index < count - 1 ? 255 : 70);
         }
         boolean stepping = WidgetStore.signedIn(context) && count > 1;
         views.setViewVisibility(R.id.arrows, stepping ? View.VISIBLE : View.GONE);
@@ -118,6 +192,14 @@ final class Widgets {
         views.setTextViewText(R.id.title, title);
         views.setTextViewText(R.id.subtitle, subtitle);
         views.setContentDescription(R.id.content, title + ", " + subtitle);
+        paint(
+            views,
+            prefs.getString(WidgetStore.TODAY_COLOUR, "phone"),
+            new int[] { R.id.shape },
+            new int[] { R.id.title },
+            new int[] { R.id.subtitle },
+            new int[] { R.id.day, R.id.previous, R.id.next }
+        );
         return views;
     }
 
@@ -137,20 +219,23 @@ final class Widgets {
         }
     }
 
-    /** The first event not over yet (or the last one when the day is done). */
+    /** Starts the arrows at the next event not over yet. */
+    static void resetIndex(Context context) {
+        WidgetStore.prefs(context).edit().putInt(WidgetStore.INDEX, firstUpcoming(events(context))).apply();
+    }
+
+    /** The first timed event not over yet; else the first all-day one; else the last. */
     static int firstUpcoming(JSONArray events) {
         OffsetDateTime now = OffsetDateTime.now();
         for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.optJSONObject(i);
-            if (event == null) continue;
-            if (event.optBoolean("allDay")) continue;
+            if (event == null || event.optBoolean("allDay")) continue;
             try {
                 if (OffsetDateTime.parse(event.getString("end")).isAfter(now)) return i;
             } catch (Exception ignored) {
                 // Unreadable time: skip it.
             }
         }
-        // Only all-day events left (or nothing): show the first one.
         for (int i = 0; i < events.length(); i++) if (events.optJSONObject(i) != null && events.optJSONObject(i).optBoolean("allDay")) return i;
         return Math.max(0, events.length() - 1);
     }

@@ -43,6 +43,7 @@ export {
   MarkerPin01 as LocationIcon,
   Paperclip as AttachmentIcon,
   Palette as AppearanceIcon,
+  Phone01 as WidgetsIcon,
   Plus as PlusIcon,
   RefreshCw01 as RetryIcon,
   SearchLg as SearchIcon,

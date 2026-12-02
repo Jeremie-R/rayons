@@ -627,3 +627,94 @@ kbd,
     height: 36px;
   }
 }
+
+/* Settings → Widgets (Android app) ------------------------------------------------------------ */
+
+/* "Phone colours": the wallpaper's palette, suggested by a soft wheel. */
+.swatch--device {
+  background: conic-gradient(from 200deg, #f2b8c8, #c9c2f2, #a9d3ee, #b5e0c6, #f6dfa0, #f2b8c8);
+}
+
+.widget-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.widget-settings .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* A small likeness of the widget, in the chosen colour. */
+.widget-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 340px;
+  height: 56px;
+  padding: 0 16px 0 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tag-fill) 34%, #fff);
+  color: var(--on-fill);
+}
+
+.widget-preview.is-phone {
+  --tag-fill: #c9c2f2;
+}
+
+:root[data-theme='dark'] .widget-preview {
+  background: color-mix(in srgb, var(--tag-fill) 24%, #1b1b1f);
+  color: #f1f1f3;
+}
+
+.widget-preview__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-weight: var(--weight-medium);
+}
+
+.widget-preview__mark svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--tag-fill);
+}
+
+:root[data-theme='dark'] .widget-preview__mark svg {
+  fill: color-mix(in srgb, var(--tag-fill) 60%, #1b1b1f);
+}
+
+.widget-preview__mark span {
+  position: relative;
+}
+
+.widget-preview__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.widget-preview__title {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-preview__subtitle {
+  font-size: var(--text-sm);
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.widget-preview__arrows {
+  writing-mode: vertical-lr;
+  letter-spacing: -2px;
+  opacity: 0.8;
+}

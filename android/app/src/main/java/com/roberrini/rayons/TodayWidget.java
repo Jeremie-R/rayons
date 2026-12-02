@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import org.json.JSONArray;
 
 /** The today widget: the date, and today's events one at a time (arrows step through them). */
 public class TodayWidget extends AppWidgetProvider {
@@ -32,12 +31,7 @@ public class TodayWidget extends AppWidgetProvider {
         String action = intent.getAction();
         if (!Widgets.PREVIOUS.equals(action) && !Widgets.NEXT.equals(action)) return;
         SharedPreferences prefs = WidgetStore.prefs(context);
-        int count;
-        try {
-            count = new JSONArray(prefs.getString(WidgetStore.EVENTS, "[]")).length();
-        } catch (Exception error) {
-            count = 0;
-        }
+        int count = Widgets.events(context).length();
         int index = prefs.getInt(WidgetStore.INDEX, 0) + (Widgets.NEXT.equals(action) ? 1 : -1);
         prefs.edit().putInt(WidgetStore.INDEX, Math.max(0, Math.min(Math.max(0, count - 1), index))).apply();
         Widgets.updateAll(context);
