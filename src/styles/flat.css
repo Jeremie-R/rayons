@@ -531,6 +531,21 @@ kbd,
   height: 30px;
 }
 
+/* In the inbox and project lists the dots share one row: a little smaller (never under the 24px
+   target size) rather than wrapping onto a second line. */
+.list-pane .tag-bar:has(.swatch--filter) {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.list-pane .swatch--filter {
+  flex: 0 1 30px;
+  width: auto;
+  height: auto;
+  min-width: 24px;
+  aspect-ratio: 1;
+}
+
 /* A conversation's or project's colour, in its header: opens the colour menu. */
 .swatch--trigger {
   width: 24px;

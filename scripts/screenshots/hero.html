@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The README's top picture (1200×760): the desktop inbox in a window, the phone's home in front.
+     Shot by run.sh next to desktop-inbox.jpg and phone-home.jpg. -->
+<style>
+  html, body { margin: 0; width: 1200px; height: 760px; overflow: hidden; }
+  body {
+    position: relative;
+    /* Rayons' own colours: pink, blue, mint, yellow, softened. */
+    background:
+      radial-gradient(36% 52% at 10% 16%, #f7c3d3 0%, transparent 70%),
+      radial-gradient(34% 50% at 52% 0%, #cdd3fa 0%, transparent 70%),
+      radial-gradient(34% 52% at 94% 30%, #bfe6d4 0%, transparent 70%),
+      radial-gradient(48% 50% at 40% 104%, #fbe6a8 0%, transparent 70%),
+      #f6f1f4;
+  }
+  body::after {
+    content: ''; position: absolute; inset: 0; opacity: .45;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 2.4 0 0 0 -1.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .window {
+    position: absolute; left: 58px; top: 92px; z-index: 1;
+    width: 880px; border-radius: 14px; overflow: hidden; background: #fff;
+    box-shadow: 0 0 0 1px rgba(18,18,20,.07), 0 30px 70px rgba(50,40,90,.18), 0 6px 18px rgba(50,40,90,.08);
+  }
+  .bar { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #f3f2f4; border-bottom: 1px solid #e6e4e8; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #d9d6dc; }
+  .window img { width: 100%; display: block; }
+  .phone {
+    position: absolute; right: 64px; top: 128px; z-index: 2;
+    width: 262px; height: 567px; border-radius: 38px; overflow: hidden; background: #fff;
+    box-shadow: 0 0 0 1px rgba(18,18,20,.07), 0 32px 70px rgba(50,40,90,.24), 0 6px 18px rgba(50,40,90,.10);
+  }
+  .phone img { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+  <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="desktop-inbox.jpg"></div>
+  <div class="phone"><img src="phone-home.jpg"></div>
+</body>
+</html>

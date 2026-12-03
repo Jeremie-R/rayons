@@ -19,7 +19,7 @@
   <body>
     <main>
       <h1>Rayons privacy policy</h1>
-      <p class="muted">Last updated 25 November 2026</p>
+      <p class="muted">Last updated 3 December 2026</p>
 
       <p>Rayons is a personal, open-source app that shows your Gmail and Google Calendar organised around projects. It is run by Jérémie Roberrini. The source code is public at <a href="https://github.com/Jeremie-R/rayons">github.com/Jeremie-R/rayons</a>.</p>
 
@@ -35,6 +35,7 @@
       <p>Your mail and events are <strong>not copied</strong>: they are read from Google when you open a screen and shown to you only. Rayons stores, in a database hosted by Supabase (EU):</p>
       <ul>
         <li>the projects you create, their names and notes, and files you upload to them;</li>
+        <li>the notes you write on the Notes page;</li>
         <li>your contacts list for suggestions: people imported from Google Contacts, and the names and addresses of people in conversations you open or write to, with how often. You can remove anyone under You;</li>
         <li>which Google account is connected, and the Google access and refresh tokens, encrypted, so Rayons can reach Gmail and Calendar for you;</li>
         <li>if you use the Android app's home-screen widgets: a key for each phone (only a fingerprint of it is stored), so the widgets can show your unread count and today's events. Signing out in the app removes it. The phone keeps the last count and today's events to show them.</li>
@@ -42,6 +43,7 @@
 
       <h2>Sharing</h2>
       <p>Rayons does not sell, share or transfer your data to anyone, does not use it for advertising, and does not use it to train AI or machine-learning models. No person reads your mail. The only services involved are Google (your data), Supabase (database and file storage), Vercel (hosting) and, only when you ask for a translation in a browser that can't translate on the device, DeepL (the text of that conversation is sent to translate it). To show company logos next to mail, Rayons looks up the sender's domain (never the address) in the domain's own BIMI record, or asks Google's site-icon service for it; personal mail providers like gmail.com are never looked up.</p>
+      <p>The “Top of mind” summary on the home page is written by a model on your device (Gemini Nano on Android, the model built into Chrome), so the mail and events it reads stay on the device. Only if you choose to add your own Anthropic API key under <em>Settings → Summary</em> is that material (the text of your recent mail, your week’s events, projects and pinned notes) sent from your device to Anthropic to write it, under your own Anthropic account. The key stays on your device and never reaches Rayons. Remove it to stop.</p>
       <p>Rayons’ use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
       <h2>Removing your data</h2>
