@@ -11,6 +11,7 @@ import type { CalendarEvent, Note, ThreadQuery } from '../lib/types'
 import { NoteEditor } from '../notes/NoteEditor'
 import { NotesGrid } from '../notes/NotesGrid'
 import { useNoteActions } from '../notes/useNotes'
+import { BriefCard } from './Brief'
 
 // Home: what's next, what's unread, what you're working on, and the notes you pinned. Each
 // part opens the screen it comes from. It reads the same lists those screens do, so going
@@ -64,6 +65,28 @@ export function HomeScreen() {
   const recent = (projects ?? []).filter((project) => project.status === 'active').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4)
   const pinned = (notes ?? []).filter((note) => note.pinned)
 
+  // What the on-device brief reads: unread mail, the next two days, pinned notes. Plain text,
+  // the same each time nothing changed (so the saved brief is reused).
+  const briefText = useMemo(() => {
+    if (!threads || !events || !notes) return ''
+    const soon = (events ?? [])
+      .filter((event) => parseDate(event.end) > now && parseDate(event.start) < addDays(today, 2))
+      .sort((a, b) => parseDate(a.start).getTime() - parseDate(b.start).getTime())
+      .slice(0, 8)
+    const lines = [
+      'Unread mail:',
+      ...(unread.length ? unread.slice(0, 10).map((t) => `- From ${t.from.name || t.from.email}: ${t.subject}. ${t.snippet.slice(0, 160)}`) : ['- None.']),
+      '',
+      'Coming up today and tomorrow:',
+      ...(soon.length ? soon.map((e) => `- ${when(e, now)}: ${e.title}${e.location ? ` (${withShortLinks(e.location)})` : ''}`) : ['- Nothing planned.']),
+      '',
+      'Pinned notes:',
+      ...(pinned.length ? pinned.slice(0, 6).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, 160)}`) : ['- None.']),
+    ]
+    return lines.join('\n')
+  }, [threads, events, notes])
+  const briefContext = `Briefing for ${name.split(' ')[0]} on ${new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}. Mention the most urgent things first.`
+
   return (
     <div className="page home">
       <header className="home__header">
@@ -82,6 +105,7 @@ export function HomeScreen() {
       </header>
 
       <div className="home__grid">
+        <BriefCard text={briefText} context={briefContext} />
         <section className="home-card" aria-labelledby="home-events">
           <CardHeading id="home-events" title="Coming up" to="/calendar" label="Calendar" />
           {!events ? (

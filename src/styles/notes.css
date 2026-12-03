@@ -598,3 +598,54 @@
     padding: 14px 14px 10px;
   }
 }
+
+/* Today, in brief (on-device summary) */
+.home-card--brief {
+  grid-column: 1 / -1;
+  background: var(--grain-soft), color-mix(in srgb, var(--accent) 7%, var(--page));
+}
+
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+  transition: opacity 0.2s;
+}
+
+.brief.is-writing {
+  opacity: 0.5;
+}
+
+.brief__note {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.brief__offer,
+.brief__download {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.brief__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.brief__bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-hover);
+  overflow: hidden;
+}
+
+.brief__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}

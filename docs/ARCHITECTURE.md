@@ -22,6 +22,13 @@ accounts). They follow the same colour rule as mail and events.
 The home screen (`/`) gathers what's next: upcoming events, unread mail, recent projects and
 pinned notes, from the same cached lists the other screens use.
 
+"Today, in brief" on the home page is written on the device only (`src/lib/brief.ts`): Chrome's
+built-in Summarizer (desktop Chrome 138+, Gemini Nano) or, in the Android app, ML Kit's GenAI
+summarizer (`BriefPlugin.java`). It reads unread mail (sender, subject, opening line), the next
+two days' events and pinned notes; nothing is sent anywhere. Without a model the card isn't shown;
+a model not downloaded yet gets a one-tap offer. The last brief is kept in localStorage and only
+rewritten when its input changes.
+
 A project and everything in it share one colour (`src/lib/linking.ts`):
 - The project leads: a thread or event that joins a coloured project takes its colour.
 - Something coloured joining a project without one gives the project its colour, and so the rest.

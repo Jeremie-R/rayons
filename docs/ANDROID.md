@@ -56,3 +56,10 @@ sends it to `api/widget` (`today`) at the chosen rate, a minute after midnight (
 when the app goes to the background, and when a widget is added. Times go out in full RFC 3339
 (with seconds): Google Calendar refuses "…T00:00+01:00", which once left Today empty; the answer is the inbox's unread count and today's events. Signing out
 in the app deletes the key on both sides.
+
+## Today, in brief
+
+`BriefPlugin` wraps ML Kit's GenAI Summarization (beta, `com.google.mlkit:genai-summarization`):
+Gemini Nano through Android's AICore, on the phones that have it. `availability` answers
+"unsupported" anywhere else (the emulator included), and the home page shows nothing. It writes up
+to three English bullets and needs at least ~400 characters of input.
