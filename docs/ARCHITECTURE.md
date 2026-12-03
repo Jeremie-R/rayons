@@ -22,12 +22,14 @@ accounts). They follow the same colour rule as mail and events.
 The home screen (`/`) gathers what's next: upcoming events, unread mail, recent projects and
 pinned notes, from the same cached lists the other screens use.
 
-"Today, in brief" on the home page is written on the device only (`src/lib/brief.ts`): Chrome's
-built-in Summarizer (desktop Chrome 138+, Gemini Nano) or, in the Android app, ML Kit's GenAI
-summarizer (`BriefPlugin.java`). It reads unread mail (sender, subject, opening line), the next
-two days' events and pinned notes; nothing is sent anywhere. Without a model the card isn't shown;
-a model not downloaded yet gets a one-tap offer. The last brief is kept in localStorage and only
-rewritten when its input changes.
+"Top of mind" on the home page is written on the device only (`src/lib/brief.ts`,
+`src/screens/Brief.tsx`): Chrome's built-in Summarizer (desktop Chrome 138+) or, in the Android app,
+ML Kit's GenAI summarizer (`BriefPlugin.java`). It reads, most important first: unread mail (the
+text of the latest message, quoted history left out), today's events, mail read but kept in the
+inbox (to think about or follow up), the rest of the week, recent projects and pinned notes.
+Nothing is sent anywhere. Without a model the section isn't shown; with too little for the model,
+a plain digest stands in. The last summary is kept in localStorage and rewritten only when what it
+reads changes.
 
 A project and everything in it share one colour (`src/lib/linking.ts`):
 - The project leads: a thread or event that joins a coloured project takes its colour.

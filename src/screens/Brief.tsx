@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { RetryIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
+import { useBackend } from '../data/store'
 import { briefStatus, lastBrief, prepareBrief, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
+import { addDays, formatTime, formatWeekday, isSameDay, parseDate, startOfDay } from '../lib/dates'
+import { withShortLinks } from '../lib/links'
+import type { CalendarEvent, Note, Project, ThreadSummary } from '../lib/types'
+import { splitQuoted } from '../mail/MessageBody'
 
-// "Today, in brief" on the home page: bullet points written on this device (lib/brief). With
-// no model here, nothing shows. A model not downloaded yet gets a one-tap offer (and a "not
-// now" that sticks).
+// "Top of mind" on the home page: a few points on what's on your plate, written by a model on
+// this device (lib/brief). It reads, most important first: unread mail (its text, not just the
+// subject) and today's events; mail you read but kept in the inbox (to think about, maybe to
+// follow up); the week ahead; recent projects; pinned notes. With no model here, nothing shows;
+// a model not downloaded yet gets a one-tap offer (and a "not now" that sticks).
 
 const DISMISSED = 'rayons:brief-dismissed'
 const dismissed = () => {
@@ -16,11 +23,44 @@ const dismissed = () => {
   }
 }
 
-/**
- * `text` is what's unread, coming up and pinned (empty while it loads); `digest` the same as a
- * few plain lines, shown when the model has too little to work with or can't write.
- */
-export function BriefCard({ text, context, digest }: { text: string; context: string; digest: string[] }) {
+/** What a mail says, without the quoted history: fetched once per message, kept for the visit. */
+const excerpts = new Map<string, string>()
+
+interface Inputs {
+  name: string
+  unread: ThreadSummary[]
+  /** Read but still in the inbox: things to think about, maybe to follow up. */
+  kept: ThreadSummary[]
+  /** The next seven days. */
+  events: CalendarEvent[]
+  projects: Project[]
+  pinned: Note[]
+}
+
+const when = (event: CalendarEvent, now: Date) => {
+  const start = parseDate(event.start)
+  const day = isSameDay(start, now) ? 'Today' : isSameDay(start, addDays(now, 1)) ? 'Tomorrow' : formatWeekday(start)
+  return event.allDay ? `${day}, all day` : `${day} ${formatTime(start)}`
+}
+
+/** The few plain lines shown when the model has too little to work with, or can't write. */
+export function digest({ unread, kept, events, pinned }: Inputs): string[] {
+  const now = new Date()
+  const lines: string[] = []
+  if (unread.length) {
+    const senders = [...new Set(unread.map((t) => t.from.name || t.from.email))].slice(0, 3).join(', ')
+    lines.push(`${unread.length} unread, from ${senders}${unread.length > 3 ? ' and others' : ''}.`)
+  }
+  const today = events.filter((e) => isSameDay(parseDate(e.start), now) || e.allDay)
+  if (today.length) lines.push(`Today: ${today.slice(0, 3).map((e) => e.title || '(no title)').join(', ')}.`)
+  else if (events[0]) lines.push(`Next: ${events[0].title || '(no title)'}, ${when(events[0], now).toLowerCase()}.`)
+  if (kept.length) lines.push(`${kept.length} kept in the inbox to think about, the latest: “${kept[0].subject || '(no subject)'}”.`)
+  if (pinned.length) lines.push(`Pinned: ${pinned.slice(0, 3).map((n) => n.title || n.body.split('\n')[0]).join(', ')}.`)
+  return lines
+}
+
+export function TopOfMind(props: Inputs & { ready: boolean }) {
+  const backend = useBackend()
   const [status, setStatus] = useState<BriefStatus | null>(null)
   const [list, setList] = useState<string[] | null>(() => lastBrief())
   const [writing, setWriting] = useState(false)
@@ -28,14 +68,72 @@ export function BriefCard({ text, context, digest }: { text: string; context: st
   const [hidden, setHidden] = useState(dismissed)
   const [failed, setFailed] = useState<string | null>(null)
   const written = useRef('')
+  const { name, unread, kept, events, projects, pinned, ready } = props
 
   useEffect(() => {
     void briefStatus().then(setStatus)
   }, [])
 
+  /** What the model reads, most important first. Mail text is fetched (once) only now. */
+  const compose = async () => {
+    const now = new Date()
+    const wanted = [...unread.slice(0, 6), ...kept.slice(0, 4)]
+    await Promise.all(
+      wanted.map(async (thread) => {
+        const key = `${thread.id}:${thread.date}`
+        if (excerpts.has(key)) return
+        try {
+          const full = await backend.getThread(thread.id)
+          const last = full.messages[full.messages.length - 1]
+          excerpts.set(key, splitQuoted(last?.text ?? '')[0].replace(/\s+/g, ' ').trim())
+        } catch {
+          excerpts.set(key, thread.snippet)
+        }
+      }),
+    )
+    const mail = (thread: ThreadSummary, length: number) =>
+      `- From ${thread.from.name || thread.from.email}, “${thread.subject || '(no subject)'}”: ${(excerpts.get(`${thread.id}:${thread.date}`) ?? thread.snippet).slice(0, length)}`
+    const today = events.filter((e) => isSameDay(parseDate(e.start), now) || (e.allDay && parseDate(e.start) <= now))
+    const later = events.filter((e) => !today.includes(e))
+    const event = (e: CalendarEvent) => `- ${when(e, now)}: ${e.title || '(no title)'}${e.location ? ` (${withShortLinks(e.location)})` : ''}`
+    return [
+      `Today:`,
+      ...(today.length ? today.map(event) : ['- Nothing planned.']),
+      '',
+      'Unread mail:',
+      ...(unread.length ? unread.slice(0, 6).map((t) => mail(t, 420)) : ['- None.']),
+      '',
+      'Read but kept in the inbox, to think about or follow up:',
+      ...(kept.length ? kept.slice(0, 4).map((t) => mail(t, 260)) : ['- None.']),
+      '',
+      'The rest of the week:',
+      ...(later.length ? later.slice(0, 8).map(event) : ['- Nothing planned.']),
+      '',
+      `Recent projects: ${projects.length ? projects.map((p) => `${p.name}${p.unreadCount ? ` (${p.unreadCount} new)` : ''}`).join(', ') : 'none'}.`,
+      '',
+      'Pinned notes:',
+      ...(pinned.length ? pinned.slice(0, 6).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, 200)}`) : ['- None.']),
+    ].join('\n')
+  }
+
+  const context = () =>
+    `Top of mind for ${name.split(' ')[0]}, ${new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}. ` +
+    'Most important first: what unread mail asks and what happens today. Then mail kept in the inbox that may need a follow-up, then the week ahead and active projects. Short, concrete points.'
+
+  // What the summary reads, as a key: the same inputs give the same summary.
+  const signature = ready
+    ? [...unread, ...kept].map((t) => `${t.id}:${t.date}:${t.unread}`).join(',') +
+      '|' +
+      events.map((e) => `${e.id}:${e.start}`).join(',') +
+      '|' +
+      pinned.map((n) => `${n.id}:${n.updatedAt}`).join(',') +
+      '|' +
+      projects.map((p) => p.id).join(',')
+    : ''
+
   const write = async (force = false) => {
-    if (!text) return
-    const saved = force ? null : savedBrief(text)
+    if (!signature) return
+    const saved = force ? null : savedBrief(signature)
     if (saved) {
       setList(saved)
       return
@@ -43,12 +141,11 @@ export function BriefCard({ text, context, digest }: { text: string; context: st
     setWriting(true)
     setFailed(null)
     try {
-      const next = await writeBrief(text, context)
-      // Nothing back (a quiet day is too little for the phone's model): the plain digest.
-      if (next.length) saveBrief(text, next)
+      const next = await writeBrief(await compose(), context())
+      if (next.length) saveBrief(signature, next)
       setList(next)
     } catch (error) {
-      console.warn('No brief', error)
+      console.warn('No summary', error)
       setFailed(error instanceof Error && error.message ? error.message : 'The model on this device couldn’t write one.')
       setList([])
     } finally {
@@ -56,12 +153,11 @@ export function BriefCard({ text, context, digest }: { text: string; context: st
     }
   }
 
-  // A new brief when what's unread, coming up or pinned changed.
   useEffect(() => {
-    if (status !== 'available' || !text || written.current === text) return
-    written.current = text
+    if (status !== 'available' || !signature || written.current === signature) return
+    written.current = signature
     void write()
-  }, [status, text])
+  }, [status, signature])
 
   if (!status || status === 'unsupported') return null
   if (status !== 'available' && hidden) return null
@@ -79,44 +175,46 @@ export function BriefCard({ text, context, digest }: { text: string; context: st
     }
   }
 
+  const plain = digest(props)
+
   return (
-    <section className="home-card home-card--brief" aria-labelledby="home-brief" aria-busy={writing}>
-      <div className="home-card__heading">
-        <h2 id="home-brief">Today, in brief</h2>
-        {status === 'available' && <IconButton icon={RetryIcon} label="Write it again" disabled={writing || !text} onClick={() => void write(true)} />}
+    <section className="top-of-mind" aria-labelledby="top-of-mind" aria-busy={writing}>
+      <div className="home-section__heading">
+        <h2 id="top-of-mind">Top of mind</h2>
+        {status === 'available' && <IconButton icon={RetryIcon} label="Write it again" disabled={writing || !signature} onClick={() => void write(true)} />}
       </div>
       {status === 'available' ? (
         <>
           {list && list.length > 0 ? (
-            <ul className={`brief ${writing ? 'is-writing' : ''}`}>
+            <ul className={`top-of-mind__list ${writing ? 'is-writing' : ''}`}>
               {list.map((line, index) => (
                 <li key={index}>{line}</li>
               ))}
             </ul>
           ) : writing ? (
-            <p className="muted">Writing…</p>
-          ) : digest.length > 0 ? (
-            <ul className="brief">
-              {digest.map((line, index) => (
+            <p className="top-of-mind__quiet">Thinking it over…</p>
+          ) : plain.length > 0 ? (
+            <ul className="top-of-mind__list">
+              {plain.map((line, index) => (
                 <li key={index}>{line}</li>
               ))}
             </ul>
           ) : (
-            <p className="muted">A quiet day: nothing unread, nothing coming up.</p>
+            <p className="top-of-mind__quiet">Nothing pressing: no unread mail, nothing coming up.</p>
           )}
-          {failed && <p className="brief__note">Couldn’t write a summary: {failed}</p>}
+          {failed && <p className="top-of-mind__note">Couldn’t write a summary: {failed}</p>}
         </>
       ) : progress !== null || status === 'downloading' ? (
-        <div className="brief__download">
-          <p className="muted">Downloading the model to this device… {progress !== null ? `${Math.round(progress * 100)}%` : ''}</p>
-          <div className="brief__bar">
+        <div className="top-of-mind__offer">
+          <p className="top-of-mind__quiet">Downloading the model to this device… {progress !== null ? `${Math.round(progress * 100)}%` : ''}</p>
+          <div className="top-of-mind__bar">
             <span style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
           </div>
         </div>
       ) : (
-        <div className="brief__offer">
-          <p className="muted">A few lines on what needs you today, written by a model on this device. It downloads once; after that, nothing leaves the device.</p>
-          <div className="brief__actions">
+        <div className="top-of-mind__offer">
+          <p className="top-of-mind__quiet">A few lines on what’s on your plate, written by a model on this device. It downloads once; after that, nothing leaves the device.</p>
+          <div className="top-of-mind__actions">
             <Button variant="accent" onClick={() => void turnOn()}>
               Turn on
             </Button>
@@ -134,9 +232,11 @@ export function BriefCard({ text, context, digest }: { text: string; context: st
               Not now
             </Button>
           </div>
-          {failed && <p className="muted">{failed}</p>}
+          {failed && <p className="top-of-mind__note">{failed}</p>}
         </div>
       )}
     </section>
   )
 }
+
+export const nextWeek = (now = new Date()) => ({ from: startOfDay(now), to: addDays(startOfDay(now), 8) })

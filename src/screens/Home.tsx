@@ -1,21 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
+import { HomeHero } from '../components/HomeHero'
 import { FolderIcon, NextIcon } from '../components/icons'
 import { Illustration } from '../components/Illustration'
 import { Avatar, TagDot } from '../components/ui'
-import { keys, useBackend, useQuery } from '../data/store'
+import { keys, updateCached, useBackend, useQuery } from '../data/store'
 import { addDays, formatTime, formatWeekday, isSameDay, parseDate, startOfDay } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
 import { withShortLinks } from '../lib/links'
+import { usePullToRefresh } from '../lib/usePullToRefresh'
 import type { CalendarEvent, Note, ThreadQuery } from '../lib/types'
 import { NoteEditor } from '../notes/NoteEditor'
 import { NotesGrid } from '../notes/NotesGrid'
 import { useNoteActions } from '../notes/useNotes'
-import { BriefCard } from './Brief'
+import { TopOfMind } from './Brief'
 
-// Home: what's next, what's unread, what you're working on, and the notes you pinned. Each
-// part opens the screen it comes from. It reads the same lists those screens do, so going
-// there after is instant.
+// Home: light and open. A hero, the greeting, "top of mind" as plain text (written on this
+// device, when it can), then what's coming up, what's unread, recent projects and pinned notes,
+// each opening its own screen. It reads the same lists those screens do. Pull down to refresh.
 
 const INBOX: ThreadQuery = { box: 'inbox', tag: 'all', search: '' }
 const HIDDEN_CALENDARS_KEY = 'rayons:hidden-calendars'
@@ -39,6 +41,9 @@ function when(event: CalendarEvent, now: Date) {
   return day ? `${day} ${formatTime(start)}` : formatTime(start)
 }
 
+/** Replaces one cached list (exactly this key, not the ones it prefixes). */
+const replace = <T,>(key: string, data: T) => updateCached<unknown>(key, (old, at) => (at === key ? data : old))
+
 export function HomeScreen() {
   const backend = useBackend()
   const mobile = useIsMobile()
@@ -48,61 +53,49 @@ export function HomeScreen() {
   const account = backend.account
   const name = account.name || account.email
 
-  const { data: events } = useQuery(`${keys.events}home:${today.toISOString()}`, () => backend.listEvents(today.toISOString(), addDays(today, 8).toISOString()))
-  const { data: threads } = useQuery(`${keys.threads}${JSON.stringify(INBOX)}`, () => backend.listThreads(INBOX))
+  const eventsKey = `${keys.events}home:${today.toISOString()}`
+  const threadsKey = `${keys.threads}${JSON.stringify(INBOX)}`
+  const notesKey = `${keys.notes}all`
+  const loadEvents = () => backend.listEvents(today.toISOString(), addDays(today, 8).toISOString())
+  const { data: events } = useQuery(eventsKey, loadEvents)
+  const { data: threads } = useQuery(threadsKey, () => backend.listThreads(INBOX))
   const { data: projects } = useQuery(keys.projects, () => backend.listProjects())
-  const { data: notes } = useQuery(`${keys.notes}all`, () => backend.listNotes())
+  const { data: notes } = useQuery(notesKey, () => backend.listNotes())
   const [editing, setEditing] = useState<Note | null>(null)
 
-  const upcoming = useMemo(() => {
+  const pull = usePullToRefresh<HTMLDivElement>(async () => {
+    const [nextEvents, nextThreads, nextProjects, nextNotes] = await Promise.all([loadEvents(), backend.listThreads(INBOX), backend.listProjects(), backend.listNotes()])
+    replace(eventsKey, nextEvents)
+    replace(threadsKey, nextThreads)
+    replace(keys.projects, nextProjects)
+    replace(notesKey, nextNotes)
+  })
+
+  /** The next seven days, without hidden calendars and what's over. */
+  const week = useMemo(() => {
     const hidden = hiddenCalendars()
     return (events ?? [])
       .filter((event) => !hidden.includes(event.calendarId) && parseDate(event.end) > now)
-      .sort((a, b) => Number(b.allDay && isSameDay(parseDate(b.start), now)) - Number(a.allDay && isSameDay(parseDate(a.start), now)) || parseDate(a.start).getTime() - parseDate(b.start).getTime())
-      .slice(0, 5)
+      .sort((a, b) => parseDate(a.start).getTime() - parseDate(b.start).getTime())
   }, [events])
+  const upcoming = week.slice(0, 5)
   const unread = (threads ?? []).filter((thread) => thread.unread)
-  const recent = (projects ?? []).filter((project) => project.status === 'active').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4)
+  const kept = (threads ?? []).filter((thread) => !thread.unread)
+  const recent = (projects ?? []).filter((project) => project.status === 'active').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6)
   const pinned = (notes ?? []).filter((note) => note.pinned)
 
-  // What the on-device brief reads: unread mail, the next two days, pinned notes. Plain text,
-  // the same each time nothing changed (so the saved brief is reused).
-  const briefText = useMemo(() => {
-    if (!threads || !events || !notes) return ''
-    const soon = (events ?? [])
-      .filter((event) => parseDate(event.end) > now && parseDate(event.start) < addDays(today, 2))
-      .sort((a, b) => parseDate(a.start).getTime() - parseDate(b.start).getTime())
-      .slice(0, 8)
-    const lines = [
-      'Unread mail:',
-      ...(unread.length ? unread.slice(0, 10).map((t) => `- From ${t.from.name || t.from.email}: ${t.subject}. ${t.snippet.slice(0, 160)}`) : ['- None.']),
-      '',
-      'Coming up today and tomorrow:',
-      ...(soon.length ? soon.map((e) => `- ${when(e, now)}: ${e.title}${e.location ? ` (${withShortLinks(e.location)})` : ''}`) : ['- Nothing planned.']),
-      '',
-      'Pinned notes:',
-      ...(pinned.length ? pinned.slice(0, 6).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, 160)}`) : ['- None.']),
-    ]
-    return lines.join('\n')
-  }, [threads, events, notes])
- // The same, as a few plain lines: when the model has too little to work with.
-  const briefDigest = useMemo(() => {
-    const lines: string[] = []
-    if (unread.length) {
-      const senders = [...new Set(unread.map((t) => t.from.name || t.from.email))].slice(0, 3).join(', ')
-      lines.push(`${unread.length} unread, from ${senders}${unread.length > 3 ? ' and others' : ''}.`)
-    }
-    const next = upcoming[0]
-    if (next) lines.push(`Next: ${next.title || '(no title)'}, ${when(next, now).toLowerCase()}.`)
-    if (pinned.length) lines.push(`Pinned: ${pinned.slice(0, 3).map((n) => n.title || n.body.split('\n')[0]).join(', ')}.`)
-    return lines
-  }, [unread.length, upcoming, pinned.length])
-  const briefContext = `Briefing for ${name.split(' ')[0]} on ${new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}. Mention the most urgent things first.`
-
   return (
-    <div className="page home">
-      <header className="home__header">
-        <div>
+    <div className="page home" ref={pull.ref}>
+      {(pull.shown > 0 || pull.refreshing) && (
+        <div className={`pull-refresh ${pull.refreshing ? 'is-refreshing' : ''}`} style={{ height: pull.shown }} role="status" aria-live="polite">
+          <span className="pull-refresh__spinner" style={{ transform: pull.refreshing ? undefined : `rotate(${pull.progress * 270}deg)`, opacity: Math.max(0.3, pull.progress) }} />
+          <span className="pull-refresh__label">{pull.refreshing ? 'Refreshing…' : pull.ready ? 'Release to refresh' : 'Pull to refresh'}</span>
+        </div>
+      )}
+
+      <header className="home__hero">
+        <HomeHero className="home__art" />
+        <div className="home__hello">
           <p className="home__date">{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}</p>
           <h1 className="home__greeting">
             {greeting(now)}, {name.split(' ')[0]}
@@ -113,90 +106,94 @@ export function HomeScreen() {
             <Avatar person={account} self photo={account.picture} />
           </Link>
         )}
-        {!mobile && <Illustration kind="sidebar" className="home__art" />}
       </header>
 
-      <div className="home__grid">
-        <BriefCard text={briefText} context={briefContext} digest={briefDigest} />
-        <section className="home-card" aria-labelledby="home-events">
-          <CardHeading id="home-events" title="Coming up" to="/calendar" label="Calendar" />
-          {!events ? (
-            <p className="muted home-card__empty">Loading…</p>
-          ) : upcoming.length === 0 ? (
-            <p className="muted home-card__empty">Nothing planned this week.</p>
-          ) : (
-            <ul className="home-list" role="list">
-              {upcoming.map((event) => (
-                <li key={event.id}>
-                  <Link to={`/calendar?view=day&date=${parseDate(event.start).toISOString().slice(0, 10)}`} className="home-row home-row--event" data-tag={event.tag ?? 'none'}>
-                    <span className="home-row__bar" aria-hidden="true" />
-                    <span className="home-row__main">
-                      <span className="home-row__title">{event.title || '(no title)'}</span>
-                      {event.location && <span className="home-row__meta">{withShortLinks(event.location)}</span>}
-                    </span>
-                    <span className="home-row__when">{when(event, now)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="home__content">
+        <div className="home__main">
+          <TopOfMind name={name} unread={unread} kept={kept} events={week} projects={recent} pinned={pinned} ready={!!threads && !!events && !!notes && !!projects} />
 
-        <section className="home-card" aria-labelledby="home-mail">
-          <CardHeading id="home-mail" title={unread.length ? `Unread · ${unread.length}` : 'Unread'} to="/inbox" label="Inbox" />
-          {!threads ? (
-            <p className="muted home-card__empty">Loading…</p>
-          ) : unread.length === 0 ? (
-            <p className="muted home-card__empty">All read.</p>
-          ) : (
-            <ul className="home-list" role="list">
-              {unread.slice(0, 5).map((thread) => (
-                <li key={thread.id}>
-                  <Link to={`/inbox/${thread.id}`} className="home-row">
-                    <Avatar person={thread.from} />
-                    <span className="home-row__main">
-                      <span className="home-row__title">{thread.from.name || thread.from.email}</span>
-                      <span className="home-row__meta">{thread.subject || '(no subject)'}</span>
-                    </span>
-                    {thread.tag && <TagDot tag={thread.tag} />}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <section className="home-section" aria-labelledby="home-events">
+            <SectionHeading id="home-events" title="Coming up" to="/calendar" label="Calendar" />
+            {!events ? (
+              <p className="home-section__quiet">Loading…</p>
+            ) : upcoming.length === 0 ? (
+              <p className="home-section__quiet">Nothing planned this week.</p>
+            ) : (
+              <ul className="home-list" role="list">
+                {upcoming.map((event) => (
+                  <li key={event.id}>
+                    <Link to={`/calendar?view=day&date=${parseDate(event.start).toISOString().slice(0, 10)}`} className="home-row" data-tag={event.tag ?? 'none'}>
+                      <span className="home-row__bar" aria-hidden="true" />
+                      <span className="home-row__main">
+                        <span className="home-row__title">{event.title || '(no title)'}</span>
+                        {event.location && <span className="home-row__meta">{withShortLinks(event.location)}</span>}
+                      </span>
+                      <span className="home-row__when">{when(event, now)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        <section className="home-card" aria-labelledby="home-projects">
-          <CardHeading id="home-projects" title="Projects" to="/projects" label="Projects" />
-          {!projects ? (
-            <p className="muted home-card__empty">Loading…</p>
-          ) : recent.length === 0 ? (
-            <p className="muted home-card__empty">No projects yet.</p>
+          {threads && unread.length === 0 ? (
+            <Link to="/inbox" className="home-all-read">
+              <Illustration kind="clear" className="home-all-read__art" />
+              <span>
+                <span className="home-all-read__title">All read</span>
+                <span className="home-section__quiet">{kept.length ? `${kept.length} kept in your inbox` : 'Your inbox is clear'}</span>
+              </span>
+            </Link>
           ) : (
-            <ul className="home-projects" role="list">
-              {recent.map((project) => (
-                <li key={project.id}>
-                  <Link to={`/projects/${project.id}`} className="home-project" data-tag={project.tag ?? project.tags[0] ?? 'none'}>
-                    <FolderIcon size={18} />
-                    <span className="home-project__name">{project.name}</span>
-                    {project.unreadCount > 0 && <span className="count-badge">{project.unreadCount} new</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <section className="home-section" aria-labelledby="home-mail">
+              <SectionHeading id="home-mail" title={unread.length ? `Unread · ${unread.length}` : 'Unread'} to="/inbox" label="Inbox" />
+              {!threads ? (
+                <p className="home-section__quiet">Loading…</p>
+              ) : (
+                <ul className="home-list" role="list">
+                  {unread.slice(0, 5).map((thread) => (
+                    <li key={thread.id}>
+                      <Link to={`/inbox/${thread.id}`} className="home-row">
+                        <Avatar person={thread.from} />
+                        <span className="home-row__main">
+                          <span className="home-row__title">{thread.from.name || thread.from.email}</span>
+                          <span className="home-row__meta">{thread.subject || '(no subject)'}</span>
+                        </span>
+                        {thread.tag && <TagDot tag={thread.tag} />}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
-        </section>
+        </div>
 
-        <section className="home-card home-card--notes" aria-labelledby="home-notes">
-          <CardHeading id="home-notes" title="Pinned notes" to="/notes" label="Notes" />
-          {!notes ? (
-            <p className="muted home-card__empty">Loading…</p>
-          ) : pinned.length === 0 ? (
-            <p className="muted home-card__empty">Pin a note to keep it here.</p>
-          ) : (
-            <NotesGrid notes={pinned} projects={projects} onOpen={setEditing} onPin={(note) => void actions.setPinned(note, false)} minWidth={170} />
+        <div className="home__side">
+          {recent.length > 0 && (
+            <section className="home-section" aria-labelledby="home-projects">
+              <SectionHeading id="home-projects" title="Projects" to="/projects" label="All" />
+              <ul className="home-projects" role="list">
+                {recent.map((project) => (
+                  <li key={project.id}>
+                    <Link to={`/projects/${project.id}`} className="home-project" data-tag={project.tag ?? project.tags[0] ?? 'none'}>
+                      <FolderIcon size={16} />
+                      <span className="home-project__name">{project.name}</span>
+                      {project.unreadCount > 0 && <span className="home-project__count">{project.unreadCount}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </section>
+
+          {pinned.length > 0 && (
+            <section className="home-section" aria-labelledby="home-notes">
+              <SectionHeading id="home-notes" title="Pinned notes" to="/notes" label="Notes" />
+              <NotesGrid notes={pinned} projects={projects} onOpen={setEditing} onPin={(note) => void actions.setPinned(note, false)} minWidth={160} />
+            </section>
+          )}
+        </div>
       </div>
 
       {editing && <NoteEditor key={editing.id} note={editing} onClose={() => setEditing(null)} />}
@@ -204,11 +201,11 @@ export function HomeScreen() {
   )
 }
 
-function CardHeading({ id, title, to, label }: { id: string; title: string; to: string; label: string }) {
+function SectionHeading({ id, title, to, label }: { id: string; title: string; to: string; label: string }) {
   return (
-    <div className="home-card__heading">
+    <div className="home-section__heading">
       <h2 id={id}>{title}</h2>
-      <Link to={to} className="home-card__more">
+      <Link to={to} className="home-section__more">
         {label}
         <NextIcon size={14} />
       </Link>

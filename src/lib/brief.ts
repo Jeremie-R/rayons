@@ -31,8 +31,9 @@ const Phone = registerPlugin<BriefPlugin>('RayonsBrief')
 const OPTIONS = {
   type: 'key-points',
   format: 'plain-text',
-  length: 'medium',
-  sharedContext: 'A personal daily briefing from unread mail, upcoming events and pinned notes. Say what needs attention first.',
+  length: 'long',
+  sharedContext:
+    'Top of mind: what is on this person’s plate, from their unread mail, mail they kept in the inbox to follow up, the coming week and their notes. What needs attention now comes first.',
   expectedInputLanguages: ['en', 'fr', 'de', 'es'],
   outputLanguage: 'en',
 }
