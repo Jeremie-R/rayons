@@ -7,6 +7,7 @@ import { Dialog } from './overlays'
 export function GlobalShortcuts() {
   const navigate = useNavigate()
   const [help, setHelp] = useState(false)
+  useShortcut('g h', () => navigate('/'))
   useShortcut('g i', () => navigate('/inbox'))
   useShortcut('g c', () => navigate('/calendar'))
   useShortcut('g p', () => navigate('/projects'))

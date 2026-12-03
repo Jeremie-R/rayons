@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { LinkedText } from '../components/LinkedText'
 import { FolderIcon, PinIcon } from '../components/icons'
 import { tooltip } from '../components/ui'
+import { useIsMobile } from '../lib/hooks'
 import type { Note, Project } from '../lib/types'
 
 // Notes as a masonry grid, like Google Keep: columns as wide as there's room for, notes placed
@@ -44,7 +45,9 @@ export function NotesGrid({
   minWidth?: number
 }) {
   const [ref, width] = useWidth()
-  const count = Math.max(1, Math.floor((width + GAP) / (minWidth + GAP)))
+  // Phones: two columns, like Keep.
+  const narrowest = useIsMobile() ? Math.min(minWidth, 150) : minWidth
+  const count = Math.max(1, Math.floor((width + GAP) / (narrowest + GAP)))
   const columnWidth = width ? (width - GAP * (count - 1)) / count : minWidth
   const columns = useMemo(() => {
     const out: Note[][] = Array.from({ length: count }, () => [])

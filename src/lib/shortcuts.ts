@@ -82,6 +82,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
   {
     group: 'Everywhere',
     items: [
+      ['g h', 'Go to home'],
       ['g i', 'Go to inbox'],
       ['g c', 'Go to calendar'],
       ['g p', 'Go to projects'],

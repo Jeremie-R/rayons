@@ -77,8 +77,10 @@
 
 .tabbar__bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  /* As many equal tabs as there are (Home, Inbox, Calendar, Projects, Notes). */
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
   height: calc(var(--tabbar) - 4px);
   padding: 5px;
   border-radius: 26px;

@@ -5,7 +5,7 @@ import { keys as cacheKeys, useBackend, useQuery } from '../data/store'
 import { useCompose } from '../mail/Composer'
 import { isMac, keyCaps } from '../lib/shortcuts'
 import { setThemePreference } from '../lib/theme'
-import { AddEventIcon, AddToProjectIcon, ArchiveIcon, CalendarIcon, ComposeIcon, FolderIcon, InboxIcon, NoteIcon, ProjectsIcon, SearchIcon, SettingsIcon, SpamIcon, UserIcon } from './icons'
+import { AddEventIcon, AddToProjectIcon, ArchiveIcon, CalendarIcon, ComposeIcon, FolderIcon, HomeIcon, InboxIcon, NoteIcon, ProjectsIcon, SearchIcon, SettingsIcon, SpamIcon, UserIcon } from './icons'
 
 // ⌘K: a list of places and actions, ready without typing. Arrow keys and Enter (or a click)
 // run one; typing narrows the list. Each line shows its own shortcut, to learn the faster way.
@@ -59,6 +59,7 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
     // Most used first: making something, then recent projects, then places.
     const order: Command['group'][] = ['Create', 'Projects', 'Go to', 'Appearance']
     const all: Command[] = [
+      { id: 'home', label: 'Home', group: 'Go to', icon: HomeIcon, keys: 'g h', words: 'start overview today', run: go('/') },
       { id: 'inbox', label: 'Inbox', group: 'Go to', icon: InboxIcon, keys: 'g i', words: 'mail', run: go('/inbox') },
       { id: 'calendar', label: 'Calendar', group: 'Go to', icon: CalendarIcon, keys: 'g c', words: 'events agenda', run: go('/calendar') },
       { id: 'projects', label: 'Projects', group: 'Go to', icon: ProjectsIcon, keys: 'g p', run: go('/projects') },
@@ -76,7 +77,7 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
       { id: 'theme-dark', label: 'Dark theme', group: 'Appearance', icon: SettingsIcon, words: 'appearance mode night', run: () => setThemePreference('dark') },
       { id: 'theme-system', label: 'Theme like this device', group: 'Appearance', icon: SettingsIcon, words: 'appearance mode system auto', run: () => setThemePreference('system') },
     ]
-    const path = (id: string) => ({ inbox: '/inbox', calendar: '/calendar', projects: '/projects', notes: '/notes', you: '/you', archived: '/inbox?box=archived', sent: '/inbox?box=sent', spam: '/inbox?box=spam' })[id]
+    const path = (id: string) => ({ home: '/', inbox: '/inbox', calendar: '/calendar', projects: '/projects', notes: '/notes', you: '/you', archived: '/inbox?box=archived', sent: '/inbox?box=sent', spam: '/inbox?box=spam' })[id]
     return all
       .filter((c) => path(c.id) !== here && !(c.id.startsWith('project:') && pathname.startsWith(`/projects/${c.id.slice(8)}`)))
       .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))

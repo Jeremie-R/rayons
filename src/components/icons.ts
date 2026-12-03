@@ -25,6 +25,7 @@ export {
   FilterFunnel01 as FilterIcon,
   Folder as FolderIcon,
   Heading01 as HeadingIcon,
+  Home02 as HomeIcon,
   Heading02 as SubheadingIcon,
   Image01 as ImageIcon,
   Inbox01 as InboxIcon,

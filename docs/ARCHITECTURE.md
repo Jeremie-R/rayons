@@ -8,12 +8,19 @@
 | Calendar event | Google Calendar | title, time, place, notes | one colour, 0–1 project, 0–1 mail thread |
 | Project | Supabase | name, notes, one colour, active/archived | 0–many threads, events, files |
 | File | Supabase Storage, or a Gmail attachment | the file | one project |
-| Colour | fixed set of 8, nameless | pink, blue, coral, mint, yellow, red, purple, light blue; or none | threads, events and projects |
+| Note | Supabase (`notes`) | title, text, pinned | one colour, 0–1 project |
+| Colour | fixed set of 8, nameless | pink, blue, coral, mint, yellow, red, purple, light blue; or none | threads, events, notes and projects |
 | Contact | Supabase | name, address, photo, how often you wrote to / heard from them | suggestions in To, Cc, Bcc |
 
 Colours carry no fixed meaning: what one stands for is up to the person. (They replaced four
 named tags, admin, event, buy and knowledge, which became pink, blue, coral and mint. In the
 code a colour is still called a tag.)
+
+Notes are Keep-like sticky notes, kept in Supabase (Google Keep's API is only open to Workspace
+accounts). They follow the same colour rule as mail and events.
+
+The home screen (`/`) gathers what's next: upcoming events, unread mail, recent projects and
+pinned notes, from the same cached lists the other screens use.
 
 A project and everything in it share one colour (`src/lib/linking.ts`):
 - The project leads: a thread or event that joins a coloured project takes its colour.

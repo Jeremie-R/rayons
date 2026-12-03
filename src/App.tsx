@@ -4,6 +4,7 @@ import { Shell } from './components/Shell'
 import { Button } from './components/ui'
 import { BackendProvider } from './data/store'
 import { CalendarScreen } from './screens/Calendar'
+import { HomeScreen } from './screens/Home'
 import { InboxScreen } from './screens/Inbox'
 import { NotesScreen } from './screens/Notes'
 import { ProjectsScreen } from './screens/Projects'
@@ -31,14 +32,14 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Shell banner={banner} />}>
-            <Route index element={<Navigate to="/inbox" replace />} />
+            <Route index element={<HomeScreen />} />
             <Route path="inbox/:threadId?" element={<InboxScreen />} />
             <Route path="calendar" element={<CalendarScreen />} />
             <Route path="projects/:projectId?" element={<ProjectsScreen />} />
             <Route path="projects/:projectId/mail/:threadId" element={<ProjectsScreen />} />
             <Route path="notes" element={<NotesScreen />} />
             <Route path="you/:section?" element={<YouScreen />} />
-            <Route path="*" element={<Navigate to="/inbox" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>
