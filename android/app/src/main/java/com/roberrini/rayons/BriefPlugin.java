@@ -1,5 +1,6 @@
 package com.roberrini.rayons;
 
+import android.util.Log;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -101,21 +102,28 @@ public class BriefPlugin extends Plugin {
     @PluginMethod
     public void summarize(PluginCall call) {
         String text = call.getString("text", "");
-        // The summarizer wants an article of a few hundred characters at least.
+        // The summarizer wants an article of a few hundred characters at least: a quiet day is
+        // too short for it, and the app shows a plain digest instead.
         if (text == null || text.length() < 400) {
+            Log.i("RayonsBrief", "Too short to summarise: " + (text == null ? 0 : text.length()) + " characters");
             JSObject empty = new JSObject();
             empty.put("summary", "");
+            empty.put("reason", "short");
             call.resolve(empty);
             return;
         }
         worker.execute(() -> {
             try {
                 String summary = summarizer().runInference(SummarizationRequest.builder(text).build()).get().getSummary();
+                Log.i("RayonsBrief", "Summary: " + (summary == null ? "null" : summary.length() + " characters"));
                 JSObject result = new JSObject();
-                result.put("summary", summary);
+                result.put("summary", summary == null ? "" : summary);
+                if (summary == null || summary.trim().isEmpty()) result.put("reason", "empty");
                 call.resolve(result);
             } catch (Throwable error) {
-                call.reject("Couldn't write a brief", error instanceof Exception ? (Exception) error : null);
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                Log.w("RayonsBrief", "Summary failed", cause);
+                call.reject(cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName(), cause instanceof Exception ? (Exception) cause : null);
             }
         });
     }

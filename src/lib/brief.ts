@@ -23,7 +23,7 @@ const chrome = () => (globalThis as { Summarizer?: ChromeSummarizerStatic }).Sum
 interface BriefPlugin {
   availability(): Promise<{ status: BriefStatus }>
   download(): Promise<void>
-  summarize(options: { text: string }): Promise<{ summary: string }>
+  summarize(options: { text: string }): Promise<{ summary: string; reason?: 'short' | 'empty' }>
   addListener(event: 'progress', listener: (data: { fraction: number }) => void): Promise<{ remove: () => Promise<void> }>
 }
 const Phone = registerPlugin<BriefPlugin>('RayonsBrief')
@@ -77,7 +77,7 @@ const bullets = (text: string) =>
     .filter(Boolean)
     .slice(0, 7)
 
-/** Writes the brief for `text` (what's unread, coming up and pinned). */
+/** Writes the brief for `text` (what's unread, coming up and pinned); [] when there's too little for the model. */
 export async function writeBrief(text: string, context: string): Promise<string[]> {
   if (isNative) return bullets((await Phone.summarize({ text: `${context}\n\n${text}` })).summary)
   const api = chrome()

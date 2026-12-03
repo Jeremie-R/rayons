@@ -85,6 +85,18 @@ export function HomeScreen() {
     ]
     return lines.join('\n')
   }, [threads, events, notes])
+ // The same, as a few plain lines: when the model has too little to work with.
+  const briefDigest = useMemo(() => {
+    const lines: string[] = []
+    if (unread.length) {
+      const senders = [...new Set(unread.map((t) => t.from.name || t.from.email))].slice(0, 3).join(', ')
+      lines.push(`${unread.length} unread, from ${senders}${unread.length > 3 ? ' and others' : ''}.`)
+    }
+    const next = upcoming[0]
+    if (next) lines.push(`Next: ${next.title || '(no title)'}, ${when(next, now).toLowerCase()}.`)
+    if (pinned.length) lines.push(`Pinned: ${pinned.slice(0, 3).map((n) => n.title || n.body.split('\n')[0]).join(', ')}.`)
+    return lines
+  }, [unread.length, upcoming, pinned.length])
   const briefContext = `Briefing for ${name.split(' ')[0]} on ${new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}. Mention the most urgent things first.`
 
   return (
@@ -105,7 +117,7 @@ export function HomeScreen() {
       </header>
 
       <div className="home__grid">
-        <BriefCard text={briefText} context={briefContext} />
+        <BriefCard text={briefText} context={briefContext} digest={briefDigest} />
         <section className="home-card" aria-labelledby="home-events">
           <CardHeading id="home-events" title="Coming up" to="/calendar" label="Calendar" />
           {!events ? (

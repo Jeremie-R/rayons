@@ -16,14 +16,17 @@ const dismissed = () => {
   }
 }
 
-/** `text` is what's unread, coming up and pinned; empty while it loads. */
-export function BriefCard({ text, context }: { text: string; context: string }) {
+/**
+ * `text` is what's unread, coming up and pinned (empty while it loads); `digest` the same as a
+ * few plain lines, shown when the model has too little to work with or can't write.
+ */
+export function BriefCard({ text, context, digest }: { text: string; context: string; digest: string[] }) {
   const [status, setStatus] = useState<BriefStatus | null>(null)
   const [list, setList] = useState<string[] | null>(() => lastBrief())
   const [writing, setWriting] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [hidden, setHidden] = useState(dismissed)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const written = useRef('')
 
   useEffect(() => {
@@ -38,14 +41,16 @@ export function BriefCard({ text, context }: { text: string; context: string }) 
       return
     }
     setWriting(true)
-    setFailed(false)
+    setFailed(null)
     try {
       const next = await writeBrief(text, context)
-      saveBrief(text, next)
+      // Nothing back (a quiet day is too little for the phone's model): the plain digest.
+      if (next.length) saveBrief(text, next)
       setList(next)
     } catch (error) {
       console.warn('No brief', error)
-      setFailed(true)
+      setFailed(error instanceof Error && error.message ? error.message : 'The model on this device couldn’t write one.')
+      setList([])
     } finally {
       setWriting(false)
     }
@@ -68,7 +73,7 @@ export function BriefCard({ text, context }: { text: string; context: string }) 
       setStatus('available')
     } catch (error) {
       console.warn('Model not downloaded', error)
-      setFailed(true)
+      setFailed('The download didn’t finish. Try again later.')
     } finally {
       setProgress(null)
     }
@@ -88,10 +93,18 @@ export function BriefCard({ text, context }: { text: string; context: string }) 
                 <li key={index}>{line}</li>
               ))}
             </ul>
+          ) : writing ? (
+            <p className="muted">Writing…</p>
+          ) : digest.length > 0 ? (
+            <ul className="brief">
+              {digest.map((line, index) => (
+                <li key={index}>{line}</li>
+              ))}
+            </ul>
           ) : (
-            <p className="muted">{writing ? 'Writing…' : failed ? 'Couldn’t write a brief this time.' : 'Nothing to sum up yet.'}</p>
+            <p className="muted">A quiet day: nothing unread, nothing coming up.</p>
           )}
-          <p className="brief__note">Written on this device; nothing is sent anywhere.</p>
+          {failed && <p className="brief__note">Couldn’t write a summary: {failed}</p>}
         </>
       ) : progress !== null || status === 'downloading' ? (
         <div className="brief__download">
@@ -121,7 +134,7 @@ export function BriefCard({ text, context }: { text: string; context: string }) 
               Not now
             </Button>
           </div>
-          {failed && <p className="muted">The download didn’t finish. Try again later.</p>}
+          {failed && <p className="muted">{failed}</p>}
         </div>
       )}
     </section>
