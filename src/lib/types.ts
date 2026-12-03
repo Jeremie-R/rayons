@@ -145,6 +145,22 @@ export interface Project {
   unreadCount: number
 }
 
+/** A short note, like a sticky note: kept in Rayons (Supabase). */
+export interface Note {
+  id: string
+  title: string
+  /** Plain text; links in it show as chips. */
+  body: string
+  /** Its colour; in a project, the project's (lib/linking). */
+  tag: Tag
+  projectId: string | null
+  pinned: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type NoteDraft = Pick<Note, 'title' | 'body' | 'tag' | 'projectId' | 'pinned'>
+
 export interface ProjectFile {
   id: string
   projectId: string

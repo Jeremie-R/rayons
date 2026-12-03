@@ -204,4 +204,6 @@ export const keys = {
   project: (id: string) => `projects:${id}`,
   projectEvents: (id: string) => `projects:${id}:events`,
   files: (id: string) => `projects:${id}:files`,
+  notes: 'notes:',
+  projectNotes: (id: string) => `notes:project:${id}`,
 }

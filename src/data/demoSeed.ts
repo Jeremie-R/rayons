@@ -2,7 +2,7 @@
 // today so the demo always looks current.
 
 import { addDays, dateKey, startOfWeek, toLocalIso } from '../lib/dates'
-import type { Account, CalendarEvent, Contact, Message, Person, Project, ProjectFile, Tag } from '../lib/types'
+import type { Account, CalendarEvent, Contact, Message, Note, Person, Project, ProjectFile, Tag } from '../lib/types'
 
 export const DEMO_ACCOUNT: Account = { name: 'Alex Morgan', email: 'alex@example.com' }
 const me: Person = { name: DEMO_ACCOUNT.name, email: DEMO_ACCOUNT.email }
@@ -26,11 +26,12 @@ export interface DemoData {
   events: CalendarEvent[]
   projects: Omit<Project, 'tags' | 'unreadCount'>[]
   files: ProjectFile[]
+  notes: Note[]
   /** Made from the mail on first use; see demoBackend. */
   contacts?: Contact[]
 }
 
-export const DEMO_VERSION = 8
+export const DEMO_VERSION = 9
 
 const person = (name: string, email: string): Person => ({ name, email })
 const solgarden = person('Solgården Homes', 'rentals@solgarden.example')
@@ -272,5 +273,25 @@ export function createDemoData(now = new Date()): DemoData {
     { id: 'f3', projectId: 'p-ux', name: 'Syllabus.pdf', size: 210_000, mimeType: 'application/pdf', source: 'upload', createdAt: created(50) },
   ]
 
-  return { version: DEMO_VERSION, threads, events, projects, files }
+  const note = (id: string, title: string, body: string, tag: Note['tag'], projectId: string | null, pinned: boolean, daysAgo: number): Note => ({
+    id,
+    title,
+    body,
+    tag,
+    projectId,
+    pinned,
+    createdAt: created(daysAgo),
+    updatedAt: created(daysAgo),
+  })
+  const notes: Note[] = [
+    note('n1', 'Moving day', 'Van booked Saturday 09:00\nAsk Sam to help with the sofa\nKeys back to the old landlord by Monday', 'pink', 'p-house', true, 0),
+    note('n2', 'Wardrobe', 'Bedroom wall: 2.4 m wide, 2.5 m high. Check the IKEA PAX planner.', 'pink', 'p-house', false, 3),
+    note('n3', 'Gift ideas for Sofia', 'Ceramics class voucher\nThe book she mentioned: "Braiding Sweetgrass"', 'purple', null, true, 2),
+    note('n4', 'Lisbon', 'Pastéis at Manteigaria before 10, queue is short. Tram 28 early morning.', 'blue', 'p-lisbon', false, 6),
+    note('n5', 'Crit feedback', 'Fewer steps to unlock a bike. Map first, list second. Bigger tap targets on the scanner.', 'mint', 'p-ux', false, 4),
+    note('n6', 'Books', 'Don’t Make Me Think\nThe Design of Everyday Things\nhttps://lawsofux.com', 'yellow', null, false, 9),
+    note('n7', 'Wi-Fi at the new place', 'Router comes Thursday. Network name on the sticker, password in the welcome letter.', 'pink', 'p-house', false, 1),
+  ]
+
+  return { version: DEMO_VERSION, threads, events, projects, files, notes }
 }

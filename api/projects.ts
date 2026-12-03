@@ -56,7 +56,11 @@ export function POST(request: Request) {
         const project = await mail.projectOf(user.id, body.projectId)
         const { error } = await adminClient().from('projects').update({ tag }).eq('id', project.id).eq('user_id', user.id)
         if (error) throw error
-        const [threads, events] = await Promise.all([mail.setProjectMailTag(google, project, tag), calendar.setProjectEventTag(google, project.id, tag)])
+        const [threads, events] = await Promise.all([
+          mail.setProjectMailTag(google, project, tag),
+          calendar.setProjectEventTag(google, project.id, tag),
+          adminClient().from('notes').update({ colour: tag }).eq('project_id', project.id).eq('user_id', user.id),
+        ])
         await refreshProjects(google, user.id, [project.id])
         return json({ threads, events })
       }

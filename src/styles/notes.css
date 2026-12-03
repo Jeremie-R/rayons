@@ -1,0 +1,329 @@
+/* Notes (Google Keep-like): the page, the masonry grid, a note, and a note opened. ----------- */
+
+.notes-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.notes-page__header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px var(--gutter-wide) 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-page__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notes-page__title h1 {
+  font-size: var(--text-xl);
+}
+
+.notes-page__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.notes-page__search {
+  width: min(320px, 100%);
+}
+
+.notes-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px var(--gutter-wide) 64px;
+}
+
+/* "Take a note…": opens a new note, like Keep's bar. */
+.note-take {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: center;
+  width: min(560px, 100%);
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  color: var(--ink-muted);
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+.note-take:hover {
+  background: var(--fill-hover);
+}
+
+.notes-page__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notes-page__heading {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Masonry: columns side by side, notes stacked in each (NotesGrid places them row by row). */
+.notes-grid {
+  display: flex;
+  align-items: flex-start;
+}
+
+.notes-grid__column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A note: its colour, softer than a tag's (a note is a large area). No colour: a white card. */
+.note-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--grain-soft), color-mix(in srgb, var(--tag-fill) 55%, var(--page));
+  color: var(--ink);
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.note-card[data-tag='none'] {
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+:root[data-theme='dark'] .note-card:not([data-tag='none']) {
+  background: var(--grain-soft), color-mix(in srgb, var(--tag-fill) 28%, var(--page));
+}
+
+.note-card:hover {
+  box-shadow: 0 4px 16px rgba(20, 20, 30, 0.12);
+}
+
+.note-card[data-tag='none']:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 4px 16px rgba(20, 20, 30, 0.1);
+}
+
+.note-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.note-card__title {
+  padding-right: 24px;
+  font-size: var(--text);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* Long notes stop after twelve lines in the grid; opened, they're whole. */
+.note-card__body {
+  display: -webkit-box;
+  -webkit-line-clamp: 12;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.note-card__empty {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.note-card__project,
+.note-editor__project {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The pin: shows on hover (always when pinned), like Keep. */
+.note-card__pin {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ink-muted);
+  opacity: 0;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+.note-card:hover .note-card__pin,
+.note-card:focus-within .note-card__pin,
+.note-card__pin[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.note-card__pin[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.note-card__pin:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+@media (hover: none) {
+  .note-card__pin:not([aria-pressed='true']) {
+    display: none;
+  }
+}
+
+/* A note opened: a card in its colour, centred over the page (full screen on a phone). */
+.note-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 64px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--grain-soft), color-mix(in srgb, var(--tag-fill) 55%, var(--page));
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  overflow: visible;
+}
+
+.note-dialog[data-tag='none'] {
+  background: var(--raised, var(--page));
+}
+
+:root[data-theme='dark'] .note-dialog:not([data-tag='none']) {
+  background: var(--grain-soft), color-mix(in srgb, var(--tag-fill) 28%, var(--raised, var(--page)));
+}
+
+.note-dialog::backdrop {
+  background: rgba(20, 20, 30, 0.35);
+}
+
+.note-dialog[open] {
+  animation: pop-in 0.16s var(--ease);
+}
+
+.note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100dvh - 64px);
+  padding: 16px 16px 10px 20px;
+}
+
+.note-editor__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-editor__title,
+.note-editor__body {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.note-editor__title {
+  flex: 1;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+
+.note-editor__body {
+  min-height: 72px;
+  max-height: 60dvh;
+  resize: none;
+  line-height: 1.55;
+  overflow-y: auto;
+}
+
+.note-editor__title::placeholder,
+.note-editor__body::placeholder {
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.note-editor__bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.note-editor__spacer {
+  flex: 1;
+}
+
+.note-colours {
+  padding: 12px;
+}
+
+@media (max-width: 719px) {
+  .notes-page__header {
+    padding: 16px var(--gutter) 12px;
+  }
+
+  .notes-page__body {
+    gap: 18px;
+    padding: 16px var(--gutter) 32px;
+  }
+
+  .notes-page__search {
+    width: 100%;
+  }
+
+  .note-dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .note-editor {
+    height: 100%;
+    max-height: none;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(10px + var(--safe-bottom)) 16px;
+  }
+
+  .note-editor__body {
+    flex: 1;
+    max-height: none;
+  }
+}
+
+/* A project's notes. */
+.project-notes__add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}

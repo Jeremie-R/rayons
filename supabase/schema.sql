@@ -185,6 +185,39 @@ revoke all on function public.remember_contacts(jsonb, boolean) from public, ano
 grant execute on function public.remember_contacts(jsonb, boolean) to authenticated;
 
 -- Grants ----------------------------------------------------------------------------------------
+-- Notes: short notes, like sticky notes, with a colour and maybe a project (its colour then).
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  title text not null default '' check (char_length(title) <= 500),
+  body text not null default '' check (char_length(body) <= 20000),
+  colour text check (colour in ('pink', 'blue', 'coral', 'mint', 'yellow', 'red', 'purple', 'sky')),
+  project_id uuid references public.projects on delete set null,
+  pinned boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists notes_user_id_idx on public.notes (user_id);
+create index if not exists notes_project_id_idx on public.notes (project_id);
+
+alter table public.notes enable row level security;
+
+drop policy if exists "Notes are private" on public.notes;
+create policy "Notes are private" on public.notes
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and (project_id is null or exists (select 1 from public.projects p where p.id = project_id and p.user_id = (select auth.uid())))
+  );
+
+drop trigger if exists notes_touch_updated_at on public.notes;
+create trigger notes_touch_updated_at before update on public.notes
+  for each row execute function public.touch_updated_at();
+
+grant select, insert, update, delete on public.notes to authenticated, service_role;
+
 -- Keys for the Android app's home-screen widgets (api/widget). Only the server reads them.
 create table if not exists public.device_tokens (
   id uuid primary key default gen_random_uuid(),

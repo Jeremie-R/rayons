@@ -1,7 +1,7 @@
 import { api as callApi, ApiError, reportReconnectNeeded, supabase } from '../auth/cloud'
 import { addDays, parseDate, toLocalIso } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import { TAGS, type Account, type CalendarEvent, type CalendarInfo, type Contact, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary, type UnchangedThread } from '../lib/types'
+import { TAGS, type Account, type CalendarEvent, type CalendarInfo, type Contact, type Note, type NoteDraft, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary, type UnchangedThread } from '../lib/types'
 import type { Backend } from './backend'
 import { invalidate, keys } from './store'
 import { trackChange } from './sync'
@@ -42,6 +42,36 @@ const toProject = (row: ProjectRow): Project => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   archivedAt: row.archived_at,
+})
+
+interface NoteRow {
+  id: string
+  title: string
+  body: string
+  colour: string | null
+  project_id: string | null
+  pinned: boolean
+  created_at: string
+  updated_at: string
+}
+
+const toNote = (row: NoteRow): Note => ({
+  id: row.id,
+  title: row.title,
+  body: row.body,
+  tag: TAGS.find((tag) => tag === row.colour) ?? null,
+  projectId: row.project_id,
+  pinned: row.pinned,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+const noteRow = (draft: Partial<NoteDraft>) => ({
+  ...(draft.title !== undefined ? { title: draft.title } : {}),
+  ...(draft.body !== undefined ? { body: draft.body } : {}),
+  ...(draft.tag !== undefined ? { colour: draft.tag } : {}),
+  ...(draft.projectId !== undefined ? { project_id: draft.projectId } : {}),
+  ...(draft.pinned !== undefined ? { pinned: draft.pinned } : {}),
 })
 
 const toFile = (row: FileRow): ProjectFile & { storagePath: string } => ({
@@ -293,6 +323,21 @@ export function createLiveBackend(userId: string, account: Account): Backend {
     },
     listProjectEvents: (projectId) => calendar<CalendarEvent[]>({ action: 'listEvents', ...wide(), projectId }),
     listThreadEvents: (threadId) => calendar<CalendarEvent[]>({ action: 'listEvents', ...wide(), threadId }),
+
+    async listNotes(options) {
+      let query = db.from('notes').select('*').order('updated_at', { ascending: false }).limit(500)
+      if (options?.projectId) query = query.eq('project_id', options.projectId)
+      return (unwrap(await query) as NoteRow[]).map(toNote)
+    },
+    async createNote(draft) {
+      return toNote(unwrap(await db.from('notes').insert({ ...noteRow(draft), user_id: userId }).select('*').single()) as NoteRow)
+    },
+    async updateNote(id, patch) {
+      unwrap(await db.from('notes').update(noteRow(patch)).eq('id', id).select('id'))
+    },
+    async deleteNote(id) {
+      unwrap(await db.from('notes').delete().eq('id', id).select('id'))
+    },
 
     async listFiles(projectId) {
       const [rows, fromMail] = await Promise.all([

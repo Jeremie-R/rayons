@@ -85,6 +85,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['g i', 'Go to inbox'],
       ['g c', 'Go to calendar'],
       ['g p', 'Go to projects'],
+      ['g n', 'Go to notes'],
       ['g s', 'Go to settings'],
       ['Mod k', 'Command bar'],
       ['?', 'Show shortcuts'],
@@ -123,6 +124,10 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
       ['m', 'Month'],
       ['y', 'Year'],
     ],
+  },
+  {
+    group: 'Notes',
+    items: [['c', 'New note']],
   },
   {
     group: 'Projects',

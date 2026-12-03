@@ -1,6 +1,6 @@
 import { DAY_MS, parseDate, startOfDay } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import { TAGS, type CalendarEvent, type Contact, type Person, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary } from '../lib/types'
+import { TAGS, type CalendarEvent, type Contact, type Note, type Person, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary } from '../lib/types'
 import type { Backend } from './backend'
 import { createDemoData, DEMO_ACCOUNT, DEMO_VERSION, type DemoData, type DemoThread } from './demoSeed'
 
@@ -410,6 +410,33 @@ export function createDemoBackend(): Backend {
         if (event.projectId !== id) continue
         event.tag = tag
       }
+      for (const note of data.notes) if (note.projectId === id) note.tag = tag
+      return done(undefined)
+    },
+
+    async listNotes(options) {
+      return data.notes
+        .filter((note) => !options?.projectId || note.projectId === options.projectId)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map((note) => ({ ...note }))
+    },
+
+    async createNote(draft) {
+      const now = new Date().toISOString()
+      const note: Note = { id: `n${Date.now()}`, ...draft, createdAt: now, updatedAt: now }
+      data.notes.push(note)
+      return done({ ...note })
+    },
+
+    async updateNote(id, patch) {
+      const note = data.notes.find((n) => n.id === id)
+      if (!note) throw new Error('Note not found')
+      Object.assign(note, patch, { updatedAt: new Date().toISOString() })
+      return done(undefined)
+    },
+
+    async deleteNote(id) {
+      data.notes = data.notes.filter((note) => note.id !== id)
       return done(undefined)
     },
 
@@ -428,6 +455,7 @@ export function createDemoBackend(): Backend {
       for (const thread of data.threads) if (thread.projectId === id) thread.projectId = null
       for (const event of data.events) if (event.projectId === id) event.projectId = null
       data.files = data.files.filter((file) => file.projectId !== id)
+      for (const note of data.notes) if (note.projectId === id) note.projectId = null
       return done(undefined)
     },
 

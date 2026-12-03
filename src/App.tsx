@@ -5,6 +5,7 @@ import { Button } from './components/ui'
 import { BackendProvider } from './data/store'
 import { CalendarScreen } from './screens/Calendar'
 import { InboxScreen } from './screens/Inbox'
+import { NotesScreen } from './screens/Notes'
 import { ProjectsScreen } from './screens/Projects'
 import { Welcome } from './screens/Welcome'
 import { YouScreen } from './screens/You'
@@ -35,6 +36,7 @@ export function App() {
             <Route path="calendar" element={<CalendarScreen />} />
             <Route path="projects/:projectId?" element={<ProjectsScreen />} />
             <Route path="projects/:projectId/mail/:threadId" element={<ProjectsScreen />} />
+            <Route path="notes" element={<NotesScreen />} />
             <Route path="you/:section?" element={<YouScreen />} />
             <Route path="*" element={<Navigate to="/inbox" replace />} />
           </Route>

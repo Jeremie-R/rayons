@@ -5,20 +5,7 @@ import { keys as cacheKeys, useBackend, useQuery } from '../data/store'
 import { useCompose } from '../mail/Composer'
 import { isMac, keyCaps } from '../lib/shortcuts'
 import { setThemePreference } from '../lib/theme'
-import {
-  AddEventIcon,
-  AddToProjectIcon,
-  ArchiveIcon,
-  CalendarIcon,
-  ComposeIcon,
-  FolderIcon,
-  InboxIcon,
-  ProjectsIcon,
-  SearchIcon,
-  SettingsIcon,
-  SpamIcon,
-  UserIcon,
-} from './icons'
+import { AddEventIcon, AddToProjectIcon, ArchiveIcon, CalendarIcon, ComposeIcon, FolderIcon, InboxIcon, NoteIcon, ProjectsIcon, SearchIcon, SettingsIcon, SpamIcon, UserIcon } from './icons'
 
 // ⌘K: a list of places and actions, ready without typing. Arrow keys and Enter (or a click)
 // run one; typing narrows the list. Each line shows its own shortcut, to learn the faster way.
@@ -75,6 +62,7 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
       { id: 'inbox', label: 'Inbox', group: 'Go to', icon: InboxIcon, keys: 'g i', words: 'mail', run: go('/inbox') },
       { id: 'calendar', label: 'Calendar', group: 'Go to', icon: CalendarIcon, keys: 'g c', words: 'events agenda', run: go('/calendar') },
       { id: 'projects', label: 'Projects', group: 'Go to', icon: ProjectsIcon, keys: 'g p', run: go('/projects') },
+      { id: 'notes', label: 'Notes', group: 'Go to', icon: NoteIcon, keys: 'g n', words: 'sticky keep post-it', run: go('/notes') },
       { id: 'you', label: 'You', group: 'Go to', icon: UserIcon, keys: 'g s', words: 'settings contacts account profile', run: go('/you') },
       { id: 'archived', label: 'Archived mail', group: 'Go to', icon: ArchiveIcon, run: go('/inbox?box=archived') },
       { id: 'sent', label: 'Sent mail', group: 'Go to', icon: ComposeIcon, run: go('/inbox?box=sent') },
@@ -82,12 +70,13 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
       { id: 'new-message', label: 'New message', group: 'Create', icon: ComposeIcon, keys: 'c', words: 'write compose email mail', run: () => compose.open() },
       { id: 'new-event', label: 'New event', group: 'Create', icon: AddEventIcon, words: 'meeting appointment calendar', run: go('/calendar?new=1') },
       { id: 'new-project', label: 'New project', group: 'Create', icon: AddToProjectIcon, run: go('/projects?new=1') },
+      { id: 'new-note', label: 'New note', group: 'Create', icon: NoteIcon, words: 'sticky keep post-it', run: go('/notes?new=1') },
       ...active.map<Command>((project) => ({ id: `project:${project.id}`, label: project.name, group: 'Projects', icon: FolderIcon, words: 'project', run: go(`/projects/${project.id}`) })),
       { id: 'theme-light', label: 'Light theme', group: 'Appearance', icon: SettingsIcon, words: 'appearance mode', run: () => setThemePreference('light') },
       { id: 'theme-dark', label: 'Dark theme', group: 'Appearance', icon: SettingsIcon, words: 'appearance mode night', run: () => setThemePreference('dark') },
       { id: 'theme-system', label: 'Theme like this device', group: 'Appearance', icon: SettingsIcon, words: 'appearance mode system auto', run: () => setThemePreference('system') },
     ]
-    const path = (id: string) => ({ inbox: '/inbox', calendar: '/calendar', projects: '/projects', you: '/you', archived: '/inbox?box=archived', sent: '/inbox?box=sent', spam: '/inbox?box=spam' })[id]
+    const path = (id: string) => ({ inbox: '/inbox', calendar: '/calendar', projects: '/projects', notes: '/notes', you: '/you', archived: '/inbox?box=archived', sent: '/inbox?box=sent', spam: '/inbox?box=spam' })[id]
     return all
       .filter((c) => path(c.id) !== here && !(c.id.startsWith('project:') && pathname.startsWith(`/projects/${c.id.slice(8)}`)))
       .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))

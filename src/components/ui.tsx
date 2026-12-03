@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type Ref, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import type { CalendarEvent, Person, Tag, TagId } from '../lib/types'
 import { edgeColour, pictureFor } from '../lib/avatars'
 import { Illustration, type IllustrationKind } from './Illustration'
@@ -14,6 +14,7 @@ export const tooltip = (label: string, shortcut?: string) => ({
 })
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+  ref?: Ref<HTMLButtonElement>
   icon: IconComponent
   /** Read by screen readers and shown as a tooltip. */
   label: string

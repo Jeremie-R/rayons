@@ -10,6 +10,7 @@ export function GlobalShortcuts() {
   useShortcut('g i', () => navigate('/inbox'))
   useShortcut('g c', () => navigate('/calendar'))
   useShortcut('g p', () => navigate('/projects'))
+  useShortcut('g n', () => navigate('/notes'))
   useShortcut('g s', () => navigate('/you'))
   useShortcut('?', () => setHelp(true))
   return (

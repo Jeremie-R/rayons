@@ -5,13 +5,14 @@ import { ComposeProvider } from '../mail/Composer'
 import { CommandBar } from './CommandBar'
 import { GlobalShortcuts } from './GlobalShortcuts'
 import { SyncStatus } from './SyncStatus'
-import { CalendarIcon, InboxIcon, ProjectsIcon, UserIcon } from './icons'
+import { CalendarIcon, InboxIcon, NoteIcon, ProjectsIcon, UserIcon } from './icons'
 import { tooltip, type IconComponent } from './ui'
 
 const NAV: { to: string; label: string; icon: IconComponent; keys: string }[] = [
   { to: '/inbox', label: 'Inbox', icon: InboxIcon, keys: 'g i' },
   { to: '/calendar', label: 'Calendar', icon: CalendarIcon, keys: 'g c' },
   { to: '/projects', label: 'Projects', icon: ProjectsIcon, keys: 'g p' },
+  { to: '/notes', label: 'Notes', icon: NoteIcon, keys: 'g n' },
 ]
 const ACCOUNT = { to: '/you', label: 'You', icon: UserIcon, keys: 'g s' }
 

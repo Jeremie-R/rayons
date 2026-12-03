@@ -5,6 +5,8 @@ import type {
   Contact,
   Draft,
   EventDraft,
+  Note,
+  NoteDraft,
   Person,
   Project,
   ProjectFile,
@@ -76,4 +78,11 @@ export interface Backend {
   uploadFile(projectId: string, file: File): Promise<ProjectFile>
   deleteFile(file: ProjectFile): Promise<void>
   fileUrl(file: ProjectFile): Promise<string>
+
+  // Notes (sticky notes)
+  /** Newest first; only a project's with `projectId`. */
+  listNotes(options?: { projectId?: string }): Promise<Note[]>
+  createNote(draft: NoteDraft): Promise<Note>
+  updateNote(id: string, patch: Partial<NoteDraft>): Promise<void>
+  deleteNote(id: string): Promise<void>
 }

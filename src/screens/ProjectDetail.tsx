@@ -15,7 +15,10 @@ import { asEditorHtml } from '../lib/html'
 import { descriptionText, openExternal, withShortLinks } from '../lib/links'
 import { planProjectTag, question } from '../lib/linking'
 import { useShortcut } from '../lib/shortcuts'
-import type { CalendarEvent, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
+import type { CalendarEvent, Note, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
+import { NoteEditor } from '../notes/NoteEditor'
+import { NotesGrid } from '../notes/NotesGrid'
+import { useNoteActions } from '../notes/useNotes'
 import { errorText } from '../mail/actions'
 import { ThreadList } from '../mail/ThreadList'
 import { ThreadView } from '../mail/ThreadView'
@@ -188,6 +191,7 @@ function LoadedProject({ project, threadId, onBack, switcher }: { project: Proje
           </div>
         )}
         <EventsSection project={project} />
+        <StickyNotesSection project={project} />
         <FilesSection project={project} />
         <NotesSection project={project} />
         <EmailsSection project={project} threadId={threadId} />
@@ -366,7 +370,7 @@ function NotesSection({ project }: { project: Project }) {
     invalidate(keys.projects)
   })
   return (
-    <Section title="Notes">
+    <Section title="Overview">
       <Editor
         key={project.id}
         content={initial}
@@ -378,6 +382,27 @@ function NotesSection({ project }: { project: Project }) {
       <p className="save-state muted" aria-live="polite">
         {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'error' ? 'Not saved. Check your connection.' : ' '}
       </p>
+    </Section>
+  )
+}
+
+/** The project's notes (the Notes screen's, in this project), as a small masonry grid. */
+function StickyNotesSection({ project }: { project: Project }) {
+  const backend = useBackend()
+  const actions = useNoteActions()
+  const { data: notes } = useQuery(keys.projectNotes(project.id), () => backend.listNotes({ projectId: project.id }))
+  const [editing, setEditing] = useState<{ note: Note | null } | null>(null)
+  const sorted = [...(notes ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned))
+  return (
+    <Section title="Notes" className="project-section--notes">
+      {notes && notes.length > 0 && <NotesGrid notes={sorted} onOpen={(note) => setEditing({ note })} onPin={(note) => void actions.setPinned(note, !note.pinned)} minWidth={190} />}
+      <div className="project-notes__add">
+        <IconButton icon={PlusIcon} label="Add a note to this project" variant="round" onClick={() => setEditing({ note: null })} />
+        {notes?.length === 0 && <span className="muted">Quick notes for this project: lists, ideas, links.</span>}
+      </div>
+      {editing && (
+        <NoteEditor key={editing.note?.id ?? 'new'} note={editing.note} preset={{ projectId: project.id, tag: project.tag }} onClose={() => setEditing(null)} />
+      )}
     </Section>
   )
 }
