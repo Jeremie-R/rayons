@@ -6,7 +6,7 @@ import { CommandBar } from './CommandBar'
 import { GlobalShortcuts } from './GlobalShortcuts'
 import { SyncStatus } from './SyncStatus'
 import { CalendarIcon, InboxIcon, NoteIcon, ProjectsIcon, UserIcon } from './icons'
-import { Logo } from './Logo'
+import { LogoMark } from './Logo'
 import { tooltip, type IconComponent } from './ui'
 
 const NAV: { to: string; label: string; icon: IconComponent; keys: string }[] = [
@@ -17,8 +17,9 @@ const NAV: { to: string; label: string; icon: IconComponent; keys: string }[] = 
 ]
 const ACCOUNT = { to: '/you', label: 'You', icon: UserIcon, keys: 'g s' }
 
-/** The Rayons logo as a nav icon: home. */
-const HomeMark: IconComponent = ({ size = 20 }) => <Logo size={Number(size) + 8} />
+/** The Rayons mark, in the icons' grey: home. */
+const HomeMark: IconComponent = ({ size = 20 }) => <LogoMark size={Number(size) + 2} />
+const HOME = { to: '/', label: 'Home', icon: HomeMark, keys: 'g h' }
 
 /** Desktop: a 64px rail on the left. Phone: a tab bar at the bottom, hidden on detail screens. */
 export function Shell({ banner }: { banner?: ReactNode }) {
@@ -30,9 +31,7 @@ export function Shell({ banner }: { banner?: ReactNode }) {
     <div className={`shell ${mobile ? 'shell--mobile' : ''} ${mobile && detail ? 'shell--detail' : ''}`}>
       {!mobile && (
         <nav className="rail" aria-label="Main">
-          <NavLink to="/" end className="rail__home" aria-label="Home" {...tooltip('Home', 'g h')}>
-            <Logo size={36} />
-          </NavLink>
+          <RailLink {...HOME} />
           {NAV.map((item) => (
             <RailLink key={item.to} {...item} />
           ))}
@@ -54,8 +53,8 @@ export function Shell({ banner }: { banner?: ReactNode }) {
         <nav className="tabbar" aria-label="Main">
           <div className="tabbar__bar">
             {/* Home (the logo) first; settings are on the home page, behind your picture. */}
-            {[{ to: '/', label: 'Home', icon: HomeMark }, ...NAV].map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === '/'} className={`tabbar__item ${to === '/' ? 'tabbar__item--home' : ''}`}>
+            {[HOME, ...NAV].map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} end={to === '/'} className="tabbar__item">
                 <Icon size={20} />
                 <span>{label}</span>
               </NavLink>
@@ -69,7 +68,7 @@ export function Shell({ banner }: { banner?: ReactNode }) {
 
 function RailLink({ to, label, icon: Icon, keys }: { to: string; label: string; icon: IconComponent; keys: string }) {
   return (
-    <NavLink to={to} className="rail__item" aria-label={label} {...tooltip(label, keys)}>
+    <NavLink to={to} end={to === '/'} className="rail__item" aria-label={label} {...tooltip(label, keys)}>
       <Icon size={16} />
     </NavLink>
   )

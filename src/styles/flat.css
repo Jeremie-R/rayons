@@ -525,9 +525,10 @@ kbd,
 }
 
 /* The mail list's colour filter: "all", then a dot per colour. */
+/* As tall as the "all" chip beside it (30px; 36px on touch). */
 .swatch--filter {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
 }
 
 /* A conversation's or project's colour, in its header: opens the colour menu. */
@@ -616,7 +617,22 @@ kbd,
     height: 36px;
   }
 
-  .swatch--filter,
+  /* The dots share the row: as big as the "all" chip (36px) when there's room, smaller rather
+     than wrapping onto a second line. */
+  .tag-bar:has(.swatch--filter) {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .swatch--filter {
+    flex: 1 1 0;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    max-width: 36px;
+    aspect-ratio: 1;
+  }
+
   .swatch--trigger {
     width: 32px;
     height: 32px;

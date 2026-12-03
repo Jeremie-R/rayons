@@ -28,3 +28,18 @@ export function Logo({ size = 40, textured = size >= 48 }: { size?: number; text
     </svg>
   )
 }
+
+/**
+ * The mark in one colour (currentColor), for the navigation: the same grey as the other icons,
+ * and the same "on" colour when home is open. The shapes stay, lighter, behind the R.
+ */
+export function LogoMark({ size = 20 }: { size?: number | string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="logo-mark" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <path d={LOGO_SHAPES.arch} fill="currentColor" stroke="none" opacity={0.35} />
+      <circle {...LOGO_SHAPES.sun} fill="currentColor" stroke="none" opacity={0.22} />
+      <path d={LOGO_SHAPES.rays} strokeWidth={4} opacity={0.7} />
+      <path d={LOGO_SHAPES.r} strokeWidth={6} />
+    </svg>
+  )
+}

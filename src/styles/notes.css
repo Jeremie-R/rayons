@@ -302,7 +302,8 @@
     padding: 16px var(--gutter) 32px;
   }
 
-  .notes-page__search {
+  .notes-page__search,
+  .notes-page__tools > .tag-bar {
     width: 100%;
   }
 
@@ -336,38 +337,9 @@
 
 /* Home ---------------------------------------------------------------------------------------- */
 
-/* The logo at the top of the rail: home. */
-.rail__home {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+/* The mark in the rail sits a little apart from the other places. */
+.rail > .rail__item:first-child {
   margin-bottom: 8px;
-  border-radius: var(--radius-lg);
-  transition: background-color 0.15s, transform 0.15s;
-}
-
-.rail__home:hover {
-  background: var(--hover);
-}
-
-.rail__home.active {
-  background: var(--fill);
-}
-
-.rail__home:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-}
-
-/* On phones the logo is the first tab; it keeps its colours, no pill behind it. */
-.tabbar__item--home.active {
-  background: transparent !important;
-  color: var(--ink) !important;
-}
-
-.tabbar__item--home .logo {
-  margin: -4px 0 -2px;
 }
 
 .home {
