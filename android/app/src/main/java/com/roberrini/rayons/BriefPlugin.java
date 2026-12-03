@@ -9,6 +9,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.mlkit.genai.common.DownloadCallback;
 import com.google.mlkit.genai.common.FeatureStatus;
 import com.google.mlkit.genai.common.GenAiException;
+import com.google.mlkit.genai.prompt.GenerateContentRequest;
+import com.google.mlkit.genai.prompt.GenerateContentResponse;
+import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.TextPart;
+import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
 import com.google.mlkit.genai.summarization.Summarization;
 import com.google.mlkit.genai.summarization.SummarizationRequest;
 import com.google.mlkit.genai.summarization.Summarizer;
@@ -17,15 +22,32 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * "Today, in brief" on the phone (src/lib/brief.ts): Gemini Nano through ML Kit's on-device
- * summarizer. Phones without it (older or cheaper ones, unlocked bootloaders) say
- * "unsupported", and the home page shows no brief. Nothing leaves the phone.
+ * "Top of mind" on the phone (src/lib/brief.ts): Gemini Nano through ML Kit, on the device.
+ * The Prompt API is asked what's going on (with instructions); where it isn't available the
+ * plain summarizer is the fallback. Phones with neither (older or cheaper ones, unlocked
+ * bootloaders) say "unsupported", and the home page shows nothing. Nothing leaves the phone.
  */
 @CapacitorPlugin(name = "RayonsBrief")
 public class BriefPlugin extends Plugin {
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Summarizer summarizer;
+    private GenerativeModelFutures model;
+
+    private synchronized GenerativeModelFutures model() {
+        if (model == null) model = GenerativeModelFutures.from(Generation.INSTANCE.getClient());
+        return model;
+    }
+
+    /** The Prompt API's status, or UNAVAILABLE when it isn't on this phone at all. */
+    private int promptStatus() {
+        try {
+            return model().checkStatus().get();
+        } catch (Throwable error) {
+            Log.i("RayonsBrief", "No Prompt API here", error);
+            return FeatureStatus.UNAVAILABLE;
+        }
+    }
 
     private synchronized Summarizer summarizer() {
         if (summarizer == null) {
@@ -51,13 +73,42 @@ public class BriefPlugin extends Plugin {
     public void availability(PluginCall call) {
         worker.execute(() -> {
             JSObject result = new JSObject();
-            try {
-                result.put("status", name(summarizer().checkFeatureStatus().get()));
-            } catch (Throwable error) {
-                // No AICore, an unsupported phone, or anything else: no brief.
-                result.put("status", "unsupported");
+            int prompt = promptStatus();
+            result.put("prompt", prompt != FeatureStatus.UNAVAILABLE);
+            if (prompt != FeatureStatus.UNAVAILABLE) {
+                result.put("status", name(prompt));
+            } else {
+                try {
+                    result.put("status", name(summarizer().checkFeatureStatus().get()));
+                } catch (Throwable error) {
+                    // No AICore, an unsupported phone, or anything else: nothing to show.
+                    result.put("status", "unsupported");
+                }
             }
             call.resolve(result);
+        });
+    }
+
+    /** Asks Gemini Nano: the instructions and the material in one prompt. */
+    @PluginMethod
+    public void prompt(PluginCall call) {
+        String text = call.getString("text", "");
+        worker.execute(() -> {
+            try {
+                GenerateContentRequest.Builder request = new GenerateContentRequest.Builder(new TextPart(text));
+                request.setTemperature(0.3f);
+                request.setTopK(16);
+                GenerateContentResponse response = model().generateContent(request.build()).get();
+                String answer = response.getCandidates().get(0).getText();
+                Log.i("RayonsBrief", "Answer: " + (answer == null ? "null" : answer.length() + " characters"));
+                JSObject result = new JSObject();
+                result.put("text", answer == null ? "" : answer);
+                call.resolve(result);
+            } catch (Throwable error) {
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                Log.w("RayonsBrief", "Prompt failed", cause);
+                call.reject(cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName(), cause instanceof Exception ? (Exception) cause : null);
+            }
         });
     }
 
@@ -65,6 +116,10 @@ public class BriefPlugin extends Plugin {
     public void download(PluginCall call) {
         worker.execute(() -> {
             try {
+                if (promptStatus() != FeatureStatus.UNAVAILABLE) {
+                    model().download(progress(call));
+                    return;
+                }
                 summarizer().downloadFeature(
                     new DownloadCallback() {
                         private long total = 0;
@@ -126,6 +181,36 @@ public class BriefPlugin extends Plugin {
                 call.reject(cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName(), cause instanceof Exception ? (Exception) cause : null);
             }
         });
+    }
+
+    /** Download progress to the page, and the call settled at the end. */
+    private DownloadCallback progress(PluginCall call) {
+        return new DownloadCallback() {
+            private long total = 0;
+
+            @Override
+            public void onDownloadStarted(long bytesToDownload) {
+                total = bytesToDownload;
+            }
+
+            @Override
+            public void onDownloadProgress(long totalBytesDownloaded) {
+                if (total <= 0) return;
+                JSObject data = new JSObject();
+                data.put("fraction", Math.min(1.0, (double) totalBytesDownloaded / total));
+                notifyListeners("progress", data);
+            }
+
+            @Override
+            public void onDownloadCompleted() {
+                call.resolve();
+            }
+
+            @Override
+            public void onDownloadFailed(GenAiException error) {
+                call.reject("The model didn't download", error);
+            }
+        };
     }
 
     @Override

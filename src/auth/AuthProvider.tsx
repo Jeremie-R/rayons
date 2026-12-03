@@ -219,7 +219,7 @@ function goTo(path: string) {
 
 /**
  * The Android app is opened with an address: Google's sign-in reply (from the Chrome tab), or a
- * page a widget points at (/inbox, /calendar). Also refreshes the widgets when the app goes to
+ * page a widget points at (/inbox, /calendar); from its icon, it opens on home. Also refreshes the widgets when the app goes to
  * the background, so they show what was just read or archived.
  */
 async function listenToAndroid(mod: CloudModule, onError: (message: string) => void) {
@@ -239,11 +239,15 @@ async function listenToAndroid(mod: CloudModule, onError: (message: string) => v
     goTo(target.pathname + target.search)
   }
   const opened = await App.addListener('appUrlOpen', ({ url }) => void open(url))
+  // Opened from the app icon (MainActivity says so): start from home, like a fresh launch does.
+  const home = () => location.pathname !== '/' && goTo('/')
+  addEventListener('rayonslaunch', home)
   const paused = await App.addListener('pause', () => void Widgets.refresh().catch(() => undefined))
   const launch = await App.getLaunchUrl()
   if (launch?.url) await open(launch.url)
   return () => {
     void opened.remove()
     void paused.remove()
+    removeEventListener('rayonslaunch', home)
   }
 }

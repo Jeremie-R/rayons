@@ -1,10 +1,11 @@
 import { registerPlugin } from '@capacitor/core'
 import { isNative } from './native'
 
-// "Today, in brief": a few bullet points about what needs you, written on this device and
-// nowhere else. Desktop Chrome has a built-in model (the Summarizer API, Chrome 138+); the
-// Android app asks Gemini Nano through ML Kit (android/…/BriefPlugin.java). Anywhere else
-// there is no model, and the home page shows no brief at all.
+// "Top of mind": what's going on, written by a model on this device and nowhere else. The model
+// is asked (with instructions) when it can be: Chrome's Prompt API (LanguageModel) on desktop,
+// Gemini Nano's Prompt API through ML Kit in the Android app (android/…/BriefPlugin.java).
+// Where only a summarizer is there (Chrome's Summarizer API, ML Kit's summarizer), it sums up
+// the same material instead. Anywhere else there is no model, and the home page shows nothing.
 
 export type BriefStatus = 'unsupported' | 'downloadable' | 'downloading' | 'available'
 
@@ -19,10 +20,23 @@ interface ChromeSummarizerStatic {
 }
 const chrome = () => (globalThis as { Summarizer?: ChromeSummarizerStatic }).Summarizer
 
+// Chrome's Prompt API.
+interface ChromeSession {
+  prompt(input: string): Promise<string>
+  destroy?(): void
+}
+interface ChromeLanguageModel {
+  availability(options?: Record<string, unknown>): Promise<'unavailable' | 'downloadable' | 'downloading' | 'available'>
+  create(options?: Record<string, unknown> & { monitor?: (m: EventTarget) => void }): Promise<ChromeSession>
+}
+const chromePrompt = () => (globalThis as { LanguageModel?: ChromeLanguageModel }).LanguageModel
+const PROMPT_OPTIONS = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] }
+
 /** The phone's model (ML Kit GenAI Summarization, Gemini Nano). */
 interface BriefPlugin {
-  availability(): Promise<{ status: BriefStatus }>
+  availability(): Promise<{ status: BriefStatus; prompt?: boolean }>
   download(): Promise<void>
+  prompt(options: { text: string }): Promise<{ text: string }>
   summarize(options: { text: string }): Promise<{ summary: string; reason?: 'short' | 'empty' }>
   addListener(event: 'progress', listener: (data: { fraction: number }) => void): Promise<{ remove: () => Promise<void> }>
 }
@@ -38,11 +52,27 @@ const OPTIONS = {
   outputLanguage: 'en',
 }
 
+/** Which way the model is used here: asked (prompt) or summing up (summary). */
+let mode: 'prompt' | 'summary' = 'summary'
+
 export async function briefStatus(): Promise<BriefStatus> {
   try {
-    if (isNative) return (await Phone.availability()).status
+    if (isNative) {
+      const answer = await Phone.availability()
+      mode = answer.prompt ? 'prompt' : 'summary'
+      return answer.status
+    }
+    const asking = chromePrompt()
+    if (asking) {
+      const status = await asking.availability(PROMPT_OPTIONS).catch(() => 'unavailable' as const)
+      if (status !== 'unavailable') {
+        mode = 'prompt'
+        return status
+      }
+    }
     const api = chrome()
     if (!api) return 'unsupported'
+    mode = 'summary'
     const status = await api.availability(OPTIONS)
     return status === 'unavailable' ? 'unsupported' : status
   } catch {
@@ -61,6 +91,12 @@ export async function prepareBrief(onProgress: (fraction: number) => void) {
     }
     return
   }
+  const monitor = (m: EventTarget) => m.addEventListener('downloadprogress', (event) => onProgress((event as unknown as { loaded: number }).loaded))
+  if (mode === 'prompt' && chromePrompt()) {
+    const session = await chromePrompt()!.create({ ...PROMPT_OPTIONS, monitor })
+    session.destroy?.()
+    return
+  }
   const api = chrome()
   if (!api) throw new Error('No model on this device.')
   const summarizer = await api.create({
@@ -70,22 +106,43 @@ export async function prepareBrief(onProgress: (fraction: number) => void) {
   summarizer.destroy?.()
 }
 
-/** "- one\n• two" → ["one", "two"]. */
-const bullets = (text: string) =>
-  text
+/**
+ * The model's answer as paragraphs, or as points when it wrote a list. Markdown emphasis is
+ * dropped; a list stays a list.
+ */
+export function readAnswer(text: string): { points: boolean; lines: string[] } {
+  const lines = text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
     .split('\n')
-    .map((line) => line.replace(/^\s*([-*•]|\d+[.)])\s*/, '').trim())
+    .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, 7)
+  const marker = /^([-*•]|\d+[.)])\s+/
+  const points = lines.length > 1 && lines.filter((line) => marker.test(line)).length >= lines.length / 2
+  return { points, lines: lines.map((line) => line.replace(marker, '').trim()).slice(0, 8) }
+}
 
-/** Writes the brief for `text` (what's unread, coming up and pinned); [] when there's too little for the model. */
-export async function writeBrief(text: string, context: string): Promise<string[]> {
-  if (isNative) return bullets((await Phone.summarize({ text: `${context}\n\n${text}` })).summary)
+/**
+ * What to say: `instructions` and `material` (unread mail, today, kept mail, the week, projects,
+ * notes). Asked of the model with the instructions when it can be; otherwise the material alone
+ * is summed up (a summarizer would sum up the instructions too).
+ */
+export async function writeBrief(material: string, instructions: string): Promise<string> {
+  if (mode === 'prompt') {
+    const text = `${instructions}\n\n<material>\n${material}\n</material>`
+    if (isNative) return (await Phone.prompt({ text })).text
+    const session = await chromePrompt()!.create(PROMPT_OPTIONS)
+    try {
+      return await session.prompt(text)
+    } finally {
+      session.destroy?.()
+    }
+  }
+  if (isNative) return (await Phone.summarize({ text: material })).summary
   const api = chrome()
   if (!api) throw new Error('No model on this device.')
   const summarizer = await api.create(OPTIONS).catch(() => api.create({ ...OPTIONS, expectedInputLanguages: undefined, outputLanguage: undefined }))
   try {
-    return bullets(await summarizer.summarize(text, { context }))
+    return await summarizer.summarize(material)
   } finally {
     summarizer.destroy?.()
   }
@@ -100,26 +157,26 @@ const fingerprint = (text: string) => {
   return String(hash)
 }
 
-export function savedBrief(text: string): string[] | null {
+export function savedBrief(text: string): string | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { key: string; bullets: string[] } | null
-    return saved && saved.key === fingerprint(text) ? saved.bullets : null
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { key: string; answer?: string } | null
+    return saved && saved.key === fingerprint(text) && saved.answer ? saved.answer : null
   } catch {
     return null
   }
 }
 
-export function lastBrief(): string[] | null {
+export function lastBrief(): string | null {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? 'null') as { bullets: string[] } | null)?.bullets ?? null
+    return (JSON.parse(localStorage.getItem(KEY) ?? 'null') as { answer?: string } | null)?.answer ?? null
   } catch {
     return null
   }
 }
 
-export function saveBrief(text: string, list: string[]) {
+export function saveBrief(text: string, answer: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ key: fingerprint(text), bullets: list }))
+    localStorage.setItem(KEY, JSON.stringify({ key: fingerprint(text), answer }))
   } catch {
     // Written again next time.
   }

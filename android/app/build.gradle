@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "com.roberrini.rayons"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 9
-        versionName "0.3.0"
+        versionCode 10
+        versionName "0.3.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -40,6 +40,9 @@ dependencies {
     implementation "androidx.work:work-runtime:2.10.1"
     // "Today, in brief": Gemini Nano on the phone, through ML Kit (beta).
     implementation "com.google.mlkit:genai-summarization:1.0.0-beta1"
+    // "Top of mind" is asked of Gemini Nano with instructions (the Prompt API, beta).
+    implementation "com.google.mlkit:genai-prompt:1.0.0-beta4"
+    implementation "com.google.guava:guava:33.4.0-android"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

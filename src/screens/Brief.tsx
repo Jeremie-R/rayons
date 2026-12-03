@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RetryIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import { useBackend } from '../data/store'
-import { briefStatus, lastBrief, prepareBrief, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
+import { briefStatus, lastBrief, prepareBrief, readAnswer, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
 import { addDays, formatTime, formatWeekday, isSameDay, parseDate, startOfDay } from '../lib/dates'
 import { withShortLinks } from '../lib/links'
 import type { CalendarEvent, Note, Project, ThreadSummary } from '../lib/types'
@@ -62,7 +62,7 @@ export function digest({ unread, kept, events, pinned }: Inputs): string[] {
 export function TopOfMind(props: Inputs & { ready: boolean }) {
   const backend = useBackend()
   const [status, setStatus] = useState<BriefStatus | null>(null)
-  const [list, setList] = useState<string[] | null>(() => lastBrief())
+  const [answer, setAnswer] = useState<string | null>(() => lastBrief())
   const [writing, setWriting] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [hidden, setHidden] = useState(dismissed)
@@ -116,9 +116,17 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
     ].join('\n')
   }
 
-  const context = () =>
-    `Top of mind for ${name.split(' ')[0]}, ${new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}. ` +
-    'Most important first: what unread mail asks and what happens today. Then mail kept in the inbox that may need a follow-up, then the week ahead and active projects. Short, concrete points.'
+  /** What the model is asked (the material follows it). Not a summary of the inbox: what's going on. */
+  const instructions = () => {
+    const first = name.split(' ')[0]
+    const day = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
+    return [
+      `You write the "Top of mind" note at the top of ${first}'s personal dashboard. Today is ${day}.`,
+      `Below is the material: ${first}'s unread mail (with what it says), mail ${first} read but kept in the inbox because it may need thinking about or a follow-up, the calendar for the next seven days, active projects and pinned notes.`,
+      `Read it and tell ${first} what is going on, in 2 to 4 short sentences, or a short list if that reads better. Be specific: who wrote, what they ask or say, when things happen, what is due. Put what needs ${first} now first (unread mail, today), then follow-ups and what is coming up. Point out connections, such as a mail about an upcoming event or a project.`,
+      `Speak to ${first} directly ("Sam asks you…", "Your flight leaves Tuesday"). No generic advice ("focus on", "review", "plan"), no greeting, no headings, and don't repeat these instructions. If nothing needs attention, say so in one sentence.`,
+    ].join('\n')
+  }
 
   // What the summary reads, as a key: the same inputs give the same summary.
   const signature = ready
@@ -135,19 +143,19 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
     if (!signature) return
     const saved = force ? null : savedBrief(signature)
     if (saved) {
-      setList(saved)
+      setAnswer(saved)
       return
     }
     setWriting(true)
     setFailed(null)
     try {
-      const next = await writeBrief(await compose(), context())
-      if (next.length) saveBrief(signature, next)
-      setList(next)
+      const next = (await writeBrief(await compose(), instructions())).trim()
+      if (next) saveBrief(signature, next)
+      setAnswer(next)
     } catch (error) {
       console.warn('No summary', error)
       setFailed(error instanceof Error && error.message ? error.message : 'The model on this device couldn’t write one.')
-      setList([])
+      setAnswer('')
     } finally {
       setWriting(false)
     }
@@ -176,6 +184,7 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
   }
 
   const plain = digest(props)
+  const shown = answer ? readAnswer(answer) : null
 
   return (
     <section className="top-of-mind" aria-labelledby="top-of-mind" aria-busy={writing}>
@@ -185,12 +194,20 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
       </div>
       {status === 'available' ? (
         <>
-          {list && list.length > 0 ? (
-            <ul className={`top-of-mind__list ${writing ? 'is-writing' : ''}`}>
-              {list.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
+          {shown && shown.lines.length > 0 ? (
+            shown.points ? (
+              <ul className={`top-of-mind__list ${writing ? 'is-writing' : ''}`}>
+                {shown.lines.map((line, index) => (
+                  <li key={index}>{line}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className={`top-of-mind__text ${writing ? 'is-writing' : ''}`}>
+                {shown.lines.map((line, index) => (
+                  <p key={index}>{line}</p>
+                ))}
+              </div>
+            )
           ) : writing ? (
             <p className="top-of-mind__quiet">Thinking it over…</p>
           ) : plain.length > 0 ? (

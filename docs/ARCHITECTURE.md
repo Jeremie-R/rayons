@@ -23,12 +23,15 @@ The home screen (`/`) gathers what's next: upcoming events, unread mail, recent 
 pinned notes, from the same cached lists the other screens use.
 
 "Top of mind" on the home page is written on the device only (`src/lib/brief.ts`,
-`src/screens/Brief.tsx`): Chrome's built-in Summarizer (desktop Chrome 138+) or, in the Android app,
-ML Kit's GenAI summarizer (`BriefPlugin.java`). It reads, most important first: unread mail (the
-text of the latest message, quoted history left out), today's events, mail read but kept in the
-inbox (to think about or follow up), the rest of the week, recent projects and pinned notes.
-Nothing is sent anywhere. Without a model the section isn't shown; with too little for the model,
-a plain digest stands in. The last summary is kept in localStorage and rewritten only when what it
+`src/screens/Brief.tsx`). The model is asked, with instructions, to say what is going on (who
+wrote, what they ask, what is due, how things connect), not to sum up: Chrome's Prompt API
+(`LanguageModel`) on desktop, or Gemini Nano's Prompt API through ML Kit in the Android app
+(`BriefPlugin.java`). Where only a summarizer exists (Chrome's Summarizer, ML Kit's summarizer), it
+sums up the same material without the instructions. It reads, most important first: unread mail
+(the text of the latest message, quoted history left out), today's events, mail read but kept in
+the inbox (to think about or follow up), the rest of the week, recent projects and pinned notes.
+Nothing is sent anywhere. Without a model the section isn't shown; when the model can't write, a
+plain digest stands in. The last summary is kept in localStorage and rewritten only when what it
 reads changes.
 
 A project and everything in it share one colour (`src/lib/linking.ts`):

@@ -59,7 +59,13 @@ in the app deletes the key on both sides.
 
 ## Today, in brief
 
-`BriefPlugin` wraps ML Kit's GenAI Summarization (beta, `com.google.mlkit:genai-summarization`):
-Gemini Nano through Android's AICore, on the phones that have it. `availability` answers
-"unsupported" anywhere else (the emulator included), and the home page shows nothing. It writes up
-to three English bullets and needs at least ~400 characters of input.
+`BriefPlugin` wraps ML Kit's GenAI Prompt API (beta, `com.google.mlkit:genai-prompt`): Gemini Nano
+through Android's AICore, on the phones that have it. `prompt` takes the instructions and the
+material in one text (about 4,000 tokens at most) and answers in prose or a short list. Where the
+Prompt API isn't there, ML Kit's GenAI Summarization (`genai-summarization`) is the fallback: up to
+three English bullets, from at least ~400 characters. `availability` answers "unsupported" when
+neither is there (the emulator included), and the home page shows nothing.
+
+From the app icon, Rayons opens on home: `MainActivity.onNewIntent` sees the launcher's intent
+(the activity is `singleTask`) and fires `rayonslaunch` in the web view. Recents brings no intent
+and widgets send their own page, so both stay where they point.
