@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Select } from '../components/fields'
 import { Illustration } from '../components/Illustration'
 import { ShortcutList } from '../components/GlobalShortcuts'
-import { AppearanceIcon, WidgetsIcon, BackIcon, ContactsIcon, InfoIcon, KeyboardIcon, NextIcon, SignOutIcon, TagIcon, TranslateIcon, UserIcon } from '../components/icons'
+import { AppearanceIcon, WidgetsIcon, BackIcon, ContactsIcon, InfoIcon, KeyboardIcon, NextIcon, SignOutIcon, SparkleIcon, TagIcon, TranslateIcon, UserIcon } from '../components/icons'
 import { useFeedback } from '../components/overlays'
 import { Avatar, Button, IconButton, Segmented, TagDot } from '../components/ui'
 import { useIsMobile } from '../lib/hooks'
@@ -14,6 +14,7 @@ import { languageName, LANGUAGES, setTargetLanguage, targetLanguage } from '../l
 import { TAGS } from '../lib/types'
 import { isNative } from '../lib/native'
 import { ContactsPanel } from './ContactsPanel'
+import { SummaryPanel } from './SummaryPanel'
 import { WidgetsPanel } from './WidgetsPanel'
 
 // Settings, in sections: a list on the left, the chosen section on the right (/you/<section>).
@@ -33,6 +34,7 @@ const SECTIONS: Section[] = [
   { id: 'contacts', label: 'Contacts', about: 'People Rayons suggests when you write.', icon: ContactsIcon, render: () => <ContactsPanel /> },
   { id: 'appearance', label: 'Appearance', about: 'How Rayons looks on this device.', icon: AppearanceIcon, render: () => <AppearanceSection /> },
   { id: 'translation', label: 'Translation', about: 'The language mail is translated into.', icon: TranslateIcon, render: () => <TranslationSection /> },
+  { id: 'summary', label: 'Summary', about: 'Who writes “Top of mind” on the home page.', icon: SparkleIcon, render: () => <SummaryPanel /> },
   { id: 'colours', label: 'Colours', about: 'Mark mail, events and projects. What each means is up to you.', icon: TagIcon, render: () => <ColoursSection /> },
   // The Android app's home-screen widgets: only inside the app.
   ...(isNative ? [{ id: 'widgets', label: 'Widgets', about: 'The unread-mail and today widgets on your home screen.', icon: WidgetsIcon, render: () => <WidgetsPanel /> }] : []),

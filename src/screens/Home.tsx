@@ -110,7 +110,7 @@ export function HomeScreen() {
 
       <div className="home__content">
         <div className="home__main">
-          <TopOfMind name={name} unread={unread} kept={kept} events={week} projects={recent} pinned={pinned} ready={!!threads && !!events && !!notes && !!projects} />
+          <TopOfMind name={name} me={account.email} unread={unread} kept={kept} events={week} projects={recent} pinned={pinned} ready={!!threads && !!events && !!notes && !!projects} />
 
           <section className="home-section" aria-labelledby="home-events">
             <SectionHeading id="home-events" title="Coming up" to="/calendar" label="Calendar" />

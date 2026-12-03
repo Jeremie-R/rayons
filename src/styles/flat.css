@@ -651,16 +651,41 @@ kbd,
   background: conic-gradient(from 200deg, #f2b8c8, #c9c2f2, #a9d3ee, #b5e0c6, #f6dfa0, #f2b8c8);
 }
 
-.widget-settings {
+.widget-settings,
+.summary-settings {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.widget-settings .panel {
+.widget-settings .panel,
+.summary-settings .panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Settings → Summary: the key field with its button beside it (under it on phones). */
+.summary-settings__form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.summary-settings__form code,
+.summary-settings code {
+  font-size: var(--text-sm);
+}
+
+.summary-settings__error {
+  color: var(--danger, #c4352b);
+}
+
+@media (max-width: 719px) {
+  .summary-settings__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* A small likeness of the widget, in the chosen colour. */

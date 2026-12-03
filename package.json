@@ -1,7 +1,7 @@
 {
   "name": "rayons",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "android": "vite build && bun --bun x cap sync android && cd android && JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew assembleDebug -q && mkdir -p ../builds && cp app/build/outputs/apk/debug/app-debug.apk ../builds/Rayons-$npm_package_version.apk"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@capacitor/app": "9.0.2",
     "@capacitor/browser": "9.0.2",
     "@capacitor/core": "9.0.0",

@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { RetryIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import { useBackend } from '../data/store'
-import { briefStatus, lastBrief, prepareBrief, readAnswer, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
+import { briefEngine, briefStatus, lastBrief, prepareBrief, readAnswer, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
 import { addDays, formatTime, formatWeekday, isSameDay, parseDate, startOfDay } from '../lib/dates'
 import { withShortLinks } from '../lib/links'
 import type { CalendarEvent, Note, Project, ThreadSummary } from '../lib/types'
 import { splitQuoted } from '../mail/MessageBody'
 
-// "Top of mind" on the home page: a few points on what's on your plate, written by a model on
-// this device (lib/brief). It reads, most important first: unread mail (its text, not just the
-// subject) and today's events; mail you read but kept in the inbox (to think about, maybe to
-// follow up); the week ahead; recent projects; pinned notes. With no model here, nothing shows;
-// a model not downloaded yet gets a one-tap offer (and a "not now" that sticks).
+// "Top of mind" on the home page: what's going on, written by Claude (with your own key) or a
+// model on this device (lib/brief). It reads, most important first: unread mail (its text, not
+// just the subject) and today's events; mail you read but kept in the inbox (to think about,
+// maybe to follow up); the week ahead; recent projects; pinned notes. With no model, nothing
+// shows; a device model not downloaded yet gets a one-tap offer (and a "not now" that sticks).
 
 const DISMISSED = 'rayons:brief-dismissed'
 const dismissed = () => {
@@ -28,6 +28,8 @@ const excerpts = new Map<string, string>()
 
 interface Inputs {
   name: string
+  /** Your address: mail from it reads "From you". */
+  me: string
   unread: ThreadSummary[]
   /** Read but still in the inbox: things to think about, maybe to follow up. */
   kept: ThreadSummary[]
@@ -68,7 +70,7 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
   const [hidden, setHidden] = useState(dismissed)
   const [failed, setFailed] = useState<string | null>(null)
   const written = useRef('')
-  const { name, unread, kept, events, projects, pinned, ready } = props
+  const { name, me, unread, kept, events, projects, pinned, ready } = props
 
   useEffect(() => {
     void briefStatus().then(setStatus)
@@ -77,7 +79,9 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
   /** What the model reads, most important first. Mail text is fetched (once) only now. */
   const compose = async () => {
     const now = new Date()
-    const wanted = [...unread.slice(0, 6), ...kept.slice(0, 4)]
+    // Claude reads more and longer; Gemini Nano has about 4,000 tokens in all.
+    const room = briefEngine() === 'claude' ? { unread: 10, unreadText: 1500, kept: 8, keptText: 700, events: 14, notes: 10, noteText: 400 } : { unread: 6, unreadText: 420, kept: 4, keptText: 260, events: 8, notes: 6, noteText: 200 }
+    const wanted = [...unread.slice(0, room.unread), ...kept.slice(0, room.kept)]
     await Promise.all(
       wanted.map(async (thread) => {
         const key = `${thread.id}:${thread.date}`
@@ -91,8 +95,9 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
         }
       }),
     )
+    const sender = (thread: ThreadSummary) => (thread.from.email.toLowerCase() === me.toLowerCase() ? 'you' : thread.from.name || thread.from.email)
     const mail = (thread: ThreadSummary, length: number) =>
-      `- From ${thread.from.name || thread.from.email}, “${thread.subject || '(no subject)'}”: ${(excerpts.get(`${thread.id}:${thread.date}`) ?? thread.snippet).slice(0, length)}`
+      `- From ${sender(thread)}, “${thread.subject || '(no subject)'}”: ${(excerpts.get(`${thread.id}:${thread.date}`) ?? thread.snippet).slice(0, length)}`
     const today = events.filter((e) => isSameDay(parseDate(e.start), now) || (e.allDay && parseDate(e.start) <= now))
     const later = events.filter((e) => !today.includes(e))
     const event = (e: CalendarEvent) => `- ${when(e, now)}: ${e.title || '(no title)'}${e.location ? ` (${withShortLinks(e.location)})` : ''}`
@@ -101,30 +106,39 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
       ...(today.length ? today.map(event) : ['- Nothing planned.']),
       '',
       'Unread mail:',
-      ...(unread.length ? unread.slice(0, 6).map((t) => mail(t, 420)) : ['- None.']),
+      ...(unread.length ? unread.slice(0, room.unread).map((t) => mail(t, room.unreadText)) : ['- None.']),
       '',
       'Read but kept in the inbox, to think about or follow up:',
-      ...(kept.length ? kept.slice(0, 4).map((t) => mail(t, 260)) : ['- None.']),
+      ...(kept.length ? kept.slice(0, room.kept).map((t) => mail(t, room.keptText)) : ['- None.']),
       '',
       'The rest of the week:',
-      ...(later.length ? later.slice(0, 8).map(event) : ['- Nothing planned.']),
+      ...(later.length ? later.slice(0, room.events).map(event) : ['- Nothing planned.']),
       '',
       `Recent projects: ${projects.length ? projects.map((p) => `${p.name}${p.unreadCount ? ` (${p.unreadCount} new)` : ''}`).join(', ') : 'none'}.`,
       '',
       'Pinned notes:',
-      ...(pinned.length ? pinned.slice(0, 6).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, 200)}`) : ['- None.']),
+      ...(pinned.length ? pinned.slice(0, room.notes).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, room.noteText)}`) : ['- None.']),
     ].join('\n')
   }
 
-  /** What the model is asked (the material follows it). Not a summary of the inbox: what's going on. */
+  /**
+   * What the model is asked. Plain rules, no sample sentences: a small model copies examples
+   * (a made-up name in one turned up in its answers).
+   */
   const instructions = () => {
     const first = name.split(' ')[0]
     const day = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
     return [
-      `You write the "Top of mind" note at the top of ${first}'s personal dashboard. Today is ${day}.`,
-      `Below is the material: ${first}'s unread mail (with what it says), mail ${first} read but kept in the inbox because it may need thinking about or a follow-up, the calendar for the next seven days, active projects and pinned notes.`,
-      `Read it and tell ${first} what is going on, in 2 to 4 short sentences, or a short list if that reads better. Be specific: who wrote, what they ask or say, when things happen, what is due. Put what needs ${first} now first (unread mail, today), then follow-ups and what is coming up. Point out connections, such as a mail about an upcoming event or a project.`,
-      `Speak to ${first} directly ("Sam asks you…", "Your flight leaves Tuesday"). No generic advice ("focus on", "review", "plan"), no greeting, no headings, and don't repeat these instructions. If nothing needs attention, say so in one sentence.`,
+      `Write the "Top of mind" note on ${first}'s dashboard. Today is ${day}.`,
+      `The material lists ${first}'s unread mail, mail ${first} read but kept to follow up, the calendar for the next seven days, active projects and pinned notes.`,
+      'Rules:',
+      '- Use only the material. Never invent names, dates or details.',
+      '- 2 to 4 short sentences, or a short list when there are several unrelated things.',
+      '- Most urgent first: unread mail and today; then mail kept to follow up; then the rest of the week.',
+      '- Be concrete: who, what they want, when, what is due. Say when a mail relates to an event or a project.',
+      `- Address ${first} as "you". No greeting, no headings, no advice, no preamble.`,
+      '- Write in English, whatever language the mail is in.',
+      '- If nothing needs attention, say so in one sentence.',
     ].join('\n')
   }
 

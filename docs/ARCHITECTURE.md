@@ -22,8 +22,13 @@ accounts). They follow the same colour rule as mail and events.
 The home screen (`/`) gathers what's next: upcoming events, unread mail, recent projects and
 pinned notes, from the same cached lists the other screens use.
 
-"Top of mind" on the home page is written on the device only (`src/lib/brief.ts`,
-`src/screens/Brief.tsx`). The model is asked, with instructions, to say what is going on (who
+"Top of mind" on the home page (`src/lib/brief.ts`, `src/screens/Brief.tsx`) is written by, in
+order: Claude, when the person added their own Anthropic API key in Settings → Summary
+(`src/lib/claude.ts`, Claude Haiku 5.5 at low effort); otherwise a model on the device; otherwise
+nobody, and the section isn't shown. The key is the one secret the browser holds on purpose: it
+is the person's own, kept in localStorage on that device, sent only to Anthropic (the SDK's
+browser mode), never to `server/` or Supabase. With a key, the material below goes to Anthropic.
+On the device, the model is asked, with instructions, to say what is going on (who
 wrote, what they ask, what is due, how things connect), not to sum up: Chrome's Prompt API
 (`LanguageModel`) on desktop, or Gemini Nano's Prompt API through ML Kit in the Android app
 (`BriefPlugin.java`). Where only a summarizer exists (Chrome's Summarizer, ML Kit's summarizer), it

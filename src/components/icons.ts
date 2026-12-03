@@ -51,6 +51,7 @@ export {
   Plus as PlusIcon,
   RefreshCw01 as RetryIcon,
   SearchLg as SearchIcon,
+  Stars02 as SparkleIcon,
   Send01 as ComposeIcon,
   Settings04 as SettingsIcon,
   Strikethrough01 as StrikeIcon,

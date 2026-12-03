@@ -1,11 +1,13 @@
 import { registerPlugin } from '@capacitor/core'
+import { askClaude, claudeKey } from './claude'
 import { isNative } from './native'
 
-// "Top of mind": what's going on, written by a model on this device and nowhere else. The model
-// is asked (with instructions) when it can be: Chrome's Prompt API (LanguageModel) on desktop,
-// Gemini Nano's Prompt API through ML Kit in the Android app (android/…/BriefPlugin.java).
-// Where only a summarizer is there (Chrome's Summarizer API, ML Kit's summarizer), it sums up
-// the same material instead. Anywhere else there is no model, and the home page shows nothing.
+// "Top of mind": what's going on, written by a model. In order:
+// 1. Claude, when the person added their own Anthropic key in Settings (lib/claude).
+// 2. A model on this device, asked with instructions: Chrome's Prompt API (LanguageModel) on
+//    desktop, Gemini Nano's Prompt API through ML Kit in the Android app (BriefPlugin.java);
+//    or, where only a summarizer is there, it sums up the same material instead.
+// 3. Nothing: the home page shows no section.
 
 export type BriefStatus = 'unsupported' | 'downloadable' | 'downloading' | 'available'
 
@@ -32,7 +34,7 @@ interface ChromeLanguageModel {
 const chromePrompt = () => (globalThis as { LanguageModel?: ChromeLanguageModel }).LanguageModel
 const PROMPT_OPTIONS = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] }
 
-/** The phone's model (ML Kit GenAI Summarization, Gemini Nano). */
+/** The phone's model (Gemini Nano through ML Kit: the Prompt API, or the summarizer). */
 interface BriefPlugin {
   availability(): Promise<{ status: BriefStatus; prompt?: boolean }>
   download(): Promise<void>
@@ -52,10 +54,21 @@ const OPTIONS = {
   outputLanguage: 'en',
 }
 
-/** Which way the model is used here: asked (prompt) or summing up (summary). */
-let mode: 'prompt' | 'summary' = 'summary'
+/** Which model writes here: Claude, one on the device asked (prompt), or one summing up. */
+export type BriefEngine = 'claude' | 'prompt' | 'summary'
+let mode: BriefEngine = 'summary'
+export const briefEngine = () => mode
 
 export async function briefStatus(): Promise<BriefStatus> {
+  if (claudeKey()) {
+    mode = 'claude'
+    return 'available'
+  }
+  return deviceStatus()
+}
+
+/** The model on this device alone (Settings shows it next to the Claude key). */
+export async function deviceStatus(): Promise<BriefStatus> {
   try {
     if (isNative) {
       const answer = await Phone.availability()
@@ -123,10 +136,11 @@ export function readAnswer(text: string): { points: boolean; lines: string[] } {
 
 /**
  * What to say: `instructions` and `material` (unread mail, today, kept mail, the week, projects,
- * notes). Asked of the model with the instructions when it can be; otherwise the material alone
- * is summed up (a summarizer would sum up the instructions too).
+ * notes). Asked of the model with the instructions when it can be (Claude: as its system
+ * prompt); a summarizer gets the material alone (it would sum up the instructions too).
  */
 export async function writeBrief(material: string, instructions: string): Promise<string> {
+  if (mode === 'claude') return askClaude(instructions, material)
   if (mode === 'prompt') {
     const text = `${instructions}\n\n<material>\n${material}\n</material>`
     if (isNative) return (await Phone.prompt({ text })).text
@@ -160,7 +174,7 @@ const fingerprint = (text: string) => {
 export function savedBrief(text: string): string | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { key: string; answer?: string } | null
-    return saved && saved.key === fingerprint(text) && saved.answer ? saved.answer : null
+    return saved && saved.key === fingerprint(mode + text) && saved.answer ? saved.answer : null
   } catch {
     return null
   }
@@ -176,7 +190,7 @@ export function lastBrief(): string | null {
 
 export function saveBrief(text: string, answer: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ key: fingerprint(text), answer }))
+    localStorage.setItem(KEY, JSON.stringify({ key: fingerprint(mode + text), answer }))
   } catch {
     // Written again next time.
   }
