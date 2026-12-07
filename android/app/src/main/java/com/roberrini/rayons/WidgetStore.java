@@ -26,6 +26,7 @@ final class WidgetStore {
     /** "phone" (Material You) or one of Rayons' colours ("pink", "blue"…). */
     static final String UNREAD_COLOUR = "unreadColour";
     static final String TODAY_COLOUR = "todayColour";
+    static final String COUNT_COLOUR = "countColour";
     /** Minutes between refreshes: 15, 30, 60 or 120. */
     static final String REFRESH = "refreshMinutes";
     static final String ALL_DAY = "showAllDay";

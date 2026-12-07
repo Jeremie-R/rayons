@@ -10,5 +10,7 @@
     <color name="widget_today_accent">@android:color/system_accent3_700</color>
     <color name="widget_today_on">@android:color/system_accent3_900</color>
     <color name="widget_today_muted">@android:color/system_accent3_700</color>
+    <color name="widget_count_bg">@android:color/system_accent1_200</color>
+    <color name="widget_count_on">@android:color/system_accent1_900</color>
     <color name="splash_background">#FFFFFF</color>
 </resources>

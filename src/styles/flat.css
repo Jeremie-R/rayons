@@ -774,3 +774,49 @@ kbd,
   letter-spacing: -2px;
   opacity: 0.8;
 }
+
+/* Settings → Widgets: the mail count star, with mail and with none. */
+.widget-stars {
+  display: flex;
+  gap: 16px;
+}
+
+.widget-star {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  color: var(--on-fill);
+}
+
+.widget-star.is-phone {
+  --tag-fill: #c9c2f2;
+}
+
+.widget-star svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--tag-fill);
+}
+
+:root[data-theme='dark'] .widget-star {
+  color: #f1f1f3;
+}
+
+:root[data-theme='dark'] .widget-star svg {
+  fill: color-mix(in srgb, var(--tag-fill) 50%, #1b1b1f);
+}
+
+.widget-star__content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.widget-star__count {
+  font-size: 20px;
+  font-weight: var(--weight-medium);
+  line-height: 1;
+}

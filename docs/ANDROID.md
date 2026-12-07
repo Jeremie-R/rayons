@@ -1,7 +1,7 @@
 # The Android app
 
 `android/` is a [Capacitor](https://capacitorjs.com) app: the same web app, from the files in
-`dist/`, inside an Android app, plus two home-screen widgets written in plain Android.
+`dist/`, inside an Android app, plus three home-screen widgets written in plain Android.
 
 ## Build
 
@@ -39,6 +39,8 @@ means adding that key's SHA-256 there, or sign-in replies won't open the app dir
 - **Unread mail** (`UnreadWidget`): "12 unread", or "All read"; opens the inbox.
 - **Today** (`TodayWidget`): the date and today's events, one at a time with the small arrows on
   the right (it starts at the next one not over yet); opens the calendar.
+- **Mail count** (`CountWidget`, 1×1): a rounded eight-point star (`widget_star.xml`) with an
+  envelope over the unread count ("99+" past 99), or a sun when nothing is unread; opens the inbox.
 
 Colours come from the phone (Material You, `res/values-v31/widget_colors.xml`) and follow light
 and dark; older phones get Rayons' own (`res/values/widget_colors.xml`).

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ColourSwatches } from '../components/pickers'
+import { MailIcon, SunIcon } from '../components/icons'
 import { Button, Segmented } from '../components/ui'
 import { formatTime } from '../lib/dates'
 import { Widgets, type WidgetColour, type WidgetSettings, type WidgetStatus } from '../lib/native'
@@ -31,6 +32,30 @@ const SCALLOP = (() => {
   }
   return `M${points.join(' L')} Z`
 })()
+
+/** The mail count widget's star (res/drawable/widget_star.xml). */
+const STAR =
+  'M22.06,2.86 Q24.00,0.50 25.94,2.86 L28.53,6.01 Q30.48,8.37 33.52,8.07 L37.57,7.68 Q40.62,7.38 40.32,10.43 L39.93,14.48 Q39.63,17.52 41.99,19.47 L45.14,22.06 Q47.50,24.00 45.14,25.94 L41.99,28.53 Q39.63,30.48 39.93,33.52 L40.32,37.57 Q40.62,40.62 37.57,40.32 L33.52,39.93 Q30.48,39.63 28.53,41.99 L25.94,45.14 Q24.00,47.50 22.06,45.14 L19.47,41.99 Q17.52,39.63 14.48,39.93 L10.43,40.32 Q7.38,40.62 7.68,37.57 L8.07,33.52 Q8.37,30.48 6.01,28.53 L2.86,25.94 Q0.50,24.00 2.86,22.06 L6.01,19.47 Q8.37,17.52 8.07,14.48 L7.68,10.43 Q7.38,7.38 10.43,7.68 L14.48,8.07 Q17.52,8.37 19.47,6.01 Z'
+
+/** The star with some unread mail, and as it looks with none. */
+function StarPreview({ colour }: { colour: WidgetColour }) {
+  const tag = colour === 'phone' ? undefined : colour
+  return (
+    <div className="widget-stars" aria-hidden="true">
+      {[12, 0].map((count) => (
+        <span key={count} className={`widget-star ${colour === 'phone' ? 'is-phone' : ''}`} data-tag={tag}>
+          <svg viewBox="0 0 48 48" width="72" height="72">
+            <path d={STAR} />
+          </svg>
+          <span className="widget-star__content">
+            {count ? <MailIcon size={16} /> : <SunIcon size={26} strokeWidth={1.8} />}
+            {count > 0 && <span className="widget-star__count">{count}</span>}
+          </span>
+        </span>
+      ))}
+    </div>
+  )
+}
 
 function Preview({ colour, mark, title, subtitle, arrows }: { colour: WidgetColour; mark: string; title: string; subtitle: string; arrows?: boolean }) {
   return (
@@ -82,7 +107,7 @@ export function WidgetsPanel() {
       : updated
         ? `Updated at ${updated}.`
         : 'Not updated yet.'
-  const placed = status.unreadPlaced + status.todayPlaced
+  const placed = status.unreadPlaced + status.todayPlaced + status.countPlaced
 
   return (
     <div className="widget-settings">
@@ -118,6 +143,15 @@ export function WidgetsPanel() {
           <input type="checkbox" checked={status.showAllDay} onChange={(e) => change({ showAllDay: e.target.checked })} />
           Show all-day events
         </label>
+      </section>
+
+      <section className="panel">
+        <h2 className="panel__title">Mail count</h2>
+        <StarPreview colour={status.countColour} />
+        <div className="field">
+          <span className="field__label">Colour</span>
+          <ColourSwatches value={asTag(status.countColour)} onChange={(tag) => change({ countColour: asColour(tag) })} none={PHONE} />
+        </div>
       </section>
 
       <section className="panel">

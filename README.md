@@ -82,7 +82,7 @@ On a phone, Rayons is a proper app: a tab bar, pull to refresh, light and dark t
 
 ### The Android app
 
-The Android app adds two **home-screen widgets** in your phone's own colours: unread mail, and today's events with arrows to step through them. Tap one and Rayons opens on that page.
+The Android app adds three **home-screen widgets** in your phone's own colours: unread mail, today's events with arrows to step through them, and a small star with the unread count (a sun when there's none). Tap one and Rayons opens on that page.
 
 1. On your phone, download the APK from the **[latest release](https://github.com/Jeremie-R/rayons/releases/latest)**. It needs Android 8 or newer.
 2. Open it and allow installing from your browser when Android asks.

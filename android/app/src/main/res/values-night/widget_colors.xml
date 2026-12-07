@@ -10,5 +10,7 @@
     <color name="widget_today_accent">#FFC9B7</color>
     <color name="widget_today_on">#F1F1F3</color>
     <color name="widget_today_muted">#F0B9A6</color>
+    <color name="widget_count_bg">#6B3A55</color>
+    <color name="widget_count_on">#F1F1F3</color>
     <color name="splash_background">#141416</color>
 </resources>

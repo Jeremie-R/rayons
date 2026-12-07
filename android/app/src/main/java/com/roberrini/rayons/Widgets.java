@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.time.LocalDate;
@@ -22,7 +23,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Draws the two widgets from what WidgetStore holds. Colours: the phone's own (Material You on
+ * Draws the three widgets from what WidgetStore holds. Colours: the phone's own (Material You on
  * Android 12 and later, res/values-v31/widget_colors.xml), or one of Rayons' colours chosen in
  * Settings → Widgets. Both follow light and dark.
  */
@@ -58,12 +59,14 @@ final class Widgets {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         for (int id : manager.getAppWidgetIds(new ComponentName(context, UnreadWidget.class))) manager.updateAppWidget(id, unread(context));
         for (int id : manager.getAppWidgetIds(new ComponentName(context, TodayWidget.class))) manager.updateAppWidget(id, today(context));
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, CountWidget.class))) manager.updateAppWidget(id, count(context));
     }
 
     static boolean anyPlaced(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         return manager.getAppWidgetIds(new ComponentName(context, UnreadWidget.class)).length > 0
-            || manager.getAppWidgetIds(new ComponentName(context, TodayWidget.class)).length > 0;
+            || manager.getAppWidgetIds(new ComponentName(context, TodayWidget.class)).length > 0
+            || manager.getAppWidgetIds(new ComponentName(context, CountWidget.class)).length > 0;
     }
 
     /** Opens the app on a page (/inbox, /calendar): the web app gets it as appUrlOpen. */
@@ -135,6 +138,39 @@ final class Widgets {
         views.setContentDescription(android.R.id.background, title + ", " + subtitle);
         views.setOnClickPendingIntent(android.R.id.background, open(context, "/inbox", 1));
         paint(views, prefs.getString(WidgetStore.UNREAD_COLOUR, "phone"), new int[] { R.id.shape }, new int[] { R.id.title }, new int[] { R.id.subtitle }, new int[] { R.id.mark });
+        return views;
+    }
+
+    // Mail count -------------------------------------------------------------------------------
+
+    /** The star: an envelope over the unread count, a sun when there's none, the envelope alone before the first answer. */
+    static RemoteViews count(Context context) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_count);
+        SharedPreferences prefs = WidgetStore.prefs(context);
+        int count = prefs.getInt(WidgetStore.UNREAD, -1);
+        boolean signedIn = WidgetStore.signedIn(context);
+        boolean calm = signedIn && count == 0;
+        boolean number = signedIn && count > 0;
+        String description;
+        if (!signedIn) description = "Rayons, open to sign in";
+        else if (count < 0) description = "Unread mail, checking";
+        else if (count == 0) description = "No unread mail";
+        else description = count + " unread";
+        views.setViewVisibility(R.id.mail, calm ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.calm, calm ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.count, number ? View.VISIBLE : View.GONE);
+        views.setTextViewText(R.id.count, count > 99 ? "99+" : String.valueOf(count));
+        views.setTextViewTextSize(R.id.count, TypedValue.COMPLEX_UNIT_SP, count > 99 ? 16 : 20);
+        views.setContentDescription(android.R.id.background, description);
+        views.setOnClickPendingIntent(android.R.id.background, open(context, "/inbox", 5));
+
+        Integer fill = FILLS.get(prefs.getString(WidgetStore.COUNT_COLOUR, "phone"));
+        if (fill != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            tint(views, R.id.shape, "setImageTintList", fill, mix(fill, NIGHT, 0.5f));
+            tint(views, R.id.mail, "setImageTintList", INK, NIGHT_INK);
+            tint(views, R.id.calm, "setImageTintList", INK, NIGHT_INK);
+            tint(views, R.id.count, "setTextColor", INK, NIGHT_INK);
+        }
         return views;
     }
 

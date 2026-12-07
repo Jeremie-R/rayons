@@ -68,6 +68,7 @@ public class WidgetsPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("unreadColour", prefs.getString(WidgetStore.UNREAD_COLOUR, "phone"));
         result.put("todayColour", prefs.getString(WidgetStore.TODAY_COLOUR, "phone"));
+        result.put("countColour", prefs.getString(WidgetStore.COUNT_COLOUR, "phone"));
         result.put("refreshMinutes", WidgetStore.refreshMinutes(getContext()));
         result.put("showAllDay", prefs.getBoolean(WidgetStore.ALL_DAY, true));
         result.put("signedIn", WidgetStore.signedIn(getContext()));
@@ -75,6 +76,7 @@ public class WidgetsPlugin extends Plugin {
         result.put("updatedAt", prefs.getLong(WidgetStore.UPDATED, 0));
         result.put("unreadPlaced", manager.getAppWidgetIds(new ComponentName(getContext(), UnreadWidget.class)).length);
         result.put("todayPlaced", manager.getAppWidgetIds(new ComponentName(getContext(), TodayWidget.class)).length);
+        result.put("countPlaced", manager.getAppWidgetIds(new ComponentName(getContext(), CountWidget.class)).length);
         call.resolve(result);
     }
 
@@ -84,6 +86,7 @@ public class WidgetsPlugin extends Plugin {
         boolean refreshChanged = false;
         if (call.getData().has("unreadColour")) edit.putString(WidgetStore.UNREAD_COLOUR, call.getString("unreadColour", "phone"));
         if (call.getData().has("todayColour")) edit.putString(WidgetStore.TODAY_COLOUR, call.getString("todayColour", "phone"));
+        if (call.getData().has("countColour")) edit.putString(WidgetStore.COUNT_COLOUR, call.getString("countColour", "phone"));
         if (call.getData().has("showAllDay")) edit.putBoolean(WidgetStore.ALL_DAY, Boolean.TRUE.equals(call.getBoolean("showAllDay", true)));
         if (call.getData().has("refreshMinutes")) {
             edit.putInt(WidgetStore.REFRESH, call.getInt("refreshMinutes", 30));

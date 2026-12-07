@@ -20,6 +20,7 @@ export type WidgetColour = 'phone' | 'pink' | 'blue' | 'coral' | 'mint' | 'yello
 export interface WidgetSettings {
   unreadColour: WidgetColour
   todayColour: WidgetColour
+  countColour: WidgetColour
   /** 15, 30, 60 or 120. */
   refreshMinutes: number
   showAllDay: boolean
@@ -33,6 +34,7 @@ export interface WidgetStatus extends WidgetSettings {
   updatedAt: number
   unreadPlaced: number
   todayPlaced: number
+  countPlaced: number
 }
 
 /** The home-screen widgets (android/…/WidgetsPlugin.java): a device key so they can ask the server on their own. */
