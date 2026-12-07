@@ -5,8 +5,7 @@ import { ComposeProvider } from '../mail/Composer'
 import { CommandBar } from './CommandBar'
 import { GlobalShortcuts } from './GlobalShortcuts'
 import { SyncStatus } from './SyncStatus'
-import { CalendarIcon, InboxIcon, NoteIcon, ProjectsIcon, UserIcon } from './icons'
-import { LogoMark } from './Logo'
+import { CalendarIcon, HomeIcon, InboxIcon, NoteIcon, ProjectsIcon, UserIcon } from './icons'
 import { tooltip, type IconComponent } from './ui'
 
 const NAV: { to: string; label: string; icon: IconComponent; keys: string }[] = [
@@ -17,9 +16,7 @@ const NAV: { to: string; label: string; icon: IconComponent; keys: string }[] = 
 ]
 const ACCOUNT = { to: '/you', label: 'You', icon: UserIcon, keys: 'g s' }
 
-/** The Rayons mark, in the icons' grey: home. */
-const HomeMark: IconComponent = ({ size = 20 }) => <LogoMark size={Number(size) + 2} />
-const HOME = { to: '/', label: 'Home', icon: HomeMark, keys: 'g h' }
+const HOME = { to: '/', label: 'Home', icon: HomeIcon, keys: 'g h' }
 
 /** Desktop: a 64px rail on the left. Phone: a tab bar at the bottom, hidden on detail screens. */
 export function Shell({ banner }: { banner?: ReactNode }) {
@@ -52,7 +49,7 @@ export function Shell({ banner }: { banner?: ReactNode }) {
       {mobile && !detail && (
         <nav className="tabbar" aria-label="Main">
           <div className="tabbar__bar">
-            {/* Home (the logo) first; settings are on the home page, behind your picture. */}
+            {/* Home first; settings are on the home page, behind your picture. */}
             {[HOME, ...NAV].map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} end={to === '/'} className="tabbar__item">
                 <Icon size={20} />
