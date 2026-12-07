@@ -1,19 +1,23 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { CloseIcon, CollapseIcon, ComposeIcon as SendIcon, ExpandIcon, ImageIcon, TrashIcon } from '../components/icons'
+import { AttachmentIcon, CloseIcon, CollapseIcon, ComposeIcon as SendIcon, ExpandIcon, ImageIcon, TrashIcon } from '../components/icons'
 import { useFeedback } from '../components/overlays'
 import { Editor } from '../components/Editor'
 import type { RichEditorHandle, RichValue } from '../components/RichEditor'
 import { Button, IconButton, tooltip } from '../components/ui'
 import { invalidate, keys, useBackend } from '../data/store'
 import { isEmail } from '../lib/contacts'
+import { formatBytes } from '../lib/dates'
 import { useIsMobile } from '../lib/hooks'
-import type { Draft, Person, Thread } from '../lib/types'
+import type { Draft, OutgoingFile, Person, Thread } from '../lib/types'
 import { errorText } from './actions'
 import { RecipientField, useContacts } from './Recipients'
 
 const EMPTY: RichValue = { html: '', text: '', empty: true }
-// Vercel takes requests up to 4.5 MB; pictures are sent inside the request.
+// Vercel takes requests up to 4.5 MB; pictures and files are sent inside the request, in base64
+// (a third larger than the files themselves).
 const MAX_DRAFT = 4_300_000
+const MAX_FILES = 10
+const MAX_FILES_SIZE = 3_000_000
 
 const sameEmail = (a: Person, b: Person) => a.email.toLowerCase() === b.email.toLowerCase()
 const unique = (people: Person[], skip: Person[] = []) =>
@@ -43,7 +47,7 @@ export const formatPeople = (people: Person[]) => people.map((p) => p.name || p.
 function useSend() {
   const backend = useBackend()
   return async (draft: Draft) => {
-    if (JSON.stringify(draft).length > MAX_DRAFT) throw new Error('That is too large to send. Try smaller or fewer pictures.')
+    if (JSON.stringify(draft).length > MAX_DRAFT) throw new Error('That is too large to send. Try smaller or fewer pictures and files.')
     await backend.send(draft)
     void backend
       .rememberContacts([...draft.to, ...draft.cc, ...(draft.bcc ?? [])], 'sent')
@@ -94,6 +98,83 @@ const readyToSend = (a: AddressState) => {
   return everyone.length > 0 && everyone.every((p) => isEmail(p.email))
 }
 
+const readBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+
+/** Files attached to the message being written, kept small enough to send in one request. */
+function useFiles() {
+  const notify = useFeedback()
+  const [files, setFiles] = useState<OutgoingFile[]>([])
+  const current = useRef(files)
+  current.current = files
+
+  const add = async (list: ArrayLike<File>) => {
+    const next = [...current.current]
+    for (const file of Array.from(list)) {
+      const total = next.reduce((sum, f) => sum + f.size, 0)
+      if (next.length >= MAX_FILES) {
+        notify(`You can attach up to ${MAX_FILES} files.`, { tone: 'error' })
+        break
+      }
+      if (total + file.size > MAX_FILES_SIZE) {
+        notify(`“${file.name}” is too large. Attached files can add up to 3 MB.`, { tone: 'error' })
+        continue
+      }
+      try {
+        next.push({ filename: file.name || 'file', mimeType: file.type || 'application/octet-stream', size: file.size, data: await readBase64(file) })
+      } catch {
+        notify(`“${file.name}” could not be read.`, { tone: 'error' })
+      }
+    }
+    current.current = next
+    setFiles(next)
+  }
+  const remove = (index: number) => setFiles((list) => list.filter((_, i) => i !== index))
+  return { files, add, remove }
+}
+
+/** The attached files, each with its size and a way to take it off. */
+function FileChips({ files, onRemove }: { files: OutgoingFile[]; onRemove: (index: number) => void }) {
+  if (!files.length) return null
+  return (
+    <ul className="composer__files" aria-label="Attached files">
+      {files.map((file, index) => (
+        <li key={`${file.filename}-${index}`} className="file-chip composer__file">
+          <AttachmentIcon size={14} />
+          <span className="composer__file-name">{file.filename}</span>
+          <span className="composer__file-size">{formatBytes(file.size)}</span>
+          <IconButton icon={CloseIcon} label={`Remove ${file.filename}`} size={16} className="composer__file-remove" onClick={() => onRemove(index)} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A hidden file picker for any file, and the button that opens it. */
+function AddFile({ onFiles }: { onFiles: (files: FileList) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <IconButton icon={AttachmentIcon} label="Attach a file (or drop one in)" size={20} onClick={() => input.current?.click()} />
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          if (event.target.files?.length) onFiles(event.target.files)
+          event.target.value = ''
+        }}
+      />
+    </>
+  )
+}
+
 /** A hidden file picker for pictures, and the button that opens it. */
 function AddPicture({ editor }: { editor: RefObject<RichEditorHandle | null> }) {
   const input = useRef<HTMLInputElement>(null)
@@ -126,12 +207,14 @@ export function ReplyComposer({ thread, all, onDone }: { thread: Thread; all: bo
     return { to, cc, bcc: [], showCc: cc.length > 0, showBcc: false }
   })
   const [value, setValue] = useState<RichValue>(EMPTY)
+  const { files, add: addFiles, remove: removeFile } = useFiles()
   const [sending, setSending] = useState(false)
   const sender = replyRecipients(thread, me)
   const many = addresses.to.length + addresses.cc.length > 1
+  const empty = value.empty && !files.length
 
   const submit = async () => {
-    if (value.empty || sending || !readyToSend(addresses)) return
+    if (empty || sending || !readyToSend(addresses)) return
     setSending(true)
     try {
       await send({
@@ -142,6 +225,7 @@ export function ReplyComposer({ thread, all, onDone }: { thread: Thread; all: bo
         text: value.text,
         html: value.html,
         threadId: thread.id,
+        attachments: files.length ? files : undefined,
       })
       invalidate(keys.thread(thread.id), keys.threads, keys.projects)
       notify('Sent')
@@ -181,15 +265,18 @@ export function ReplyComposer({ thread, all, onDone }: { thread: Thread; all: bo
         className="composer__editor"
         onChange={setValue}
         onSubmit={submit}
-        onEscape={() => value.empty && onDone()}
+        onEscape={() => empty && onDone()}
+        onFiles={addFiles}
       />
+      <FileChips files={files} onRemove={removeFile} />
       <div className="composer__actions">
         <AddPicture editor={editor} />
+        <AddFile onFiles={addFiles} />
         <span className="composer__spacer" />
         <Button variant="ghost" onClick={onDone}>
           Discard
         </Button>
-        <Button variant="accent" type="submit" icon={SendIcon} disabled={value.empty || sending || !readyToSend(addresses)} hint={many ? 'Send to everyone' : 'Send'} shortcut="Mod Enter">
+        <Button variant="accent" type="submit" icon={SendIcon} disabled={empty || sending || !readyToSend(addresses)} hint={many ? 'Send to everyone' : 'Send'} shortcut="Mod Enter">
           {sending ? 'Sending…' : 'Send'}
         </Button>
       </div>
@@ -245,9 +332,10 @@ function ComposePanel({
   const [addresses, setAddresses] = useState<AddressState>({ to: initialTo, cc: [], bcc: [], showCc: false, showBcc: false })
   const [subject, setSubject] = useState(initialSubject)
   const [value, setValue] = useState<RichValue>(EMPTY)
+  const { files, add: addFiles, remove: removeFile } = useFiles()
   const [sending, setSending] = useState(false)
   const [wide, setWide] = useState(false)
-  const touched = !value.empty || !!subject.trim() || addresses.to.length + addresses.cc.length + addresses.bcc.length > initialTo.length
+  const touched = !value.empty || files.length > 0 || !!subject.trim() || addresses.to.length + addresses.cc.length + addresses.bcc.length > initialTo.length
 
   const discard = () => {
     if (touched && !confirm('Discard this message?')) return
@@ -258,7 +346,7 @@ function ComposePanel({
     if (sending || !readyToSend(addresses)) return
     setSending(true)
     try {
-      await send({ to: addresses.to, cc: addresses.cc, bcc: addresses.bcc, subject: subject.trim(), text: value.text, html: value.html })
+      await send({ to: addresses.to, cc: addresses.cc, bcc: addresses.bcc, subject: subject.trim(), text: value.text, html: value.html, attachments: files.length ? files : undefined })
       invalidate(keys.threads)
       notify('Sent')
       onClose()
@@ -321,12 +409,15 @@ function ComposePanel({
           onChange={setValue}
           onSubmit={submit}
           onEscape={() => onFold(true)}
+          onFiles={addFiles}
         />
+        <FileChips files={files} onRemove={removeFile} />
         <div className="composer__actions compose-panel__actions">
           <Button variant="accent" type="submit" icon={SendIcon} disabled={sending || !readyToSend(addresses)} hint="Send" shortcut="Mod Enter">
             {sending ? 'Sending…' : 'Send'}
           </Button>
           <AddPicture editor={editor} />
+          <AddFile onFiles={addFiles} />
           <span className="composer__spacer" />
           <IconButton icon={TrashIcon} label="Discard" size={20} onClick={discard} />
         </div>

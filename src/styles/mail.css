@@ -697,6 +697,44 @@
   padding: 10px 0 14px;
 }
 
+/* Files attached to a message being written. */
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  flex: none;
+}
+
+.compose-panel__body .composer__files {
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.composer__file {
+  padding-right: 2px;
+  cursor: default;
+}
+
+.composer__file-name {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer__file-size {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.composer__file-remove {
+  width: 24px;
+  height: 24px;
+}
+
 @media (max-width: 719px) {
   .compose-panel,
   .compose-panel.is-folded {

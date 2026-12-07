@@ -186,6 +186,17 @@ export interface Draft {
   html?: string
   /** Replying in a thread. */
   threadId?: string
+  /** Files sent along with the message (not pictures in the text, which travel inside `html`). */
+  attachments?: OutgoingFile[]
+}
+
+/** A file attached to a message being written. */
+export interface OutgoingFile {
+  filename: string
+  mimeType: string
+  size: number
+  /** The file's bytes, in base64. */
+  data: string
 }
 
 /** Someone you can write to: from Google Contacts, or remembered from mail you read and wrote. */

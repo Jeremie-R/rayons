@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Attachment, Draft, Message, Person, ProjectFile, TagId, Thread, ThreadQuery, ThreadSummary, UnchangedThread } from '../src/lib/types.js'
+import type { Attachment, Draft, Message, OutgoingFile, Person, ProjectFile, TagId, Thread, ThreadQuery, ThreadSummary, UnchangedThread } from '../src/lib/types.js'
 import { GMAIL, inParallel, type Google } from './google.js'
 import { HttpError } from './http.js'
 import { isPublicHttps } from './net.js'
@@ -482,10 +482,54 @@ const base64Lines = (data: string) => data.replace(/.{76}/g, '$&\r\n')
 const textBase64 = (text: string) => base64Lines(Buffer.from(text, 'utf8').toString('base64'))
 const boundary = (kind: string) => `rayons_${kind}_${randomUUID().replace(/-/g, '')}`
 
+// "rapport été.pdf" → filename="rapport ete.pdf"; filename*=UTF-8''rapport%20%C3%A9t%C3%A9.pdf (RFC 2231).
+function filenameParams(name: string) {
+  const clean = name.replace(/[\r\n"\\/]/g, '').trim().slice(0, 200) || 'file'
+  const ascii = clean.normalize('NFKD').replace(/[^\x20-\x7e]/g, '')
+  if (ascii === clean) return { type: `name="${clean}"`, disposition: `filename="${clean}"` }
+  const encoded = encodeURIComponent(clean).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  return { type: `name="${ascii || 'file'}"`, disposition: `filename="${ascii || 'file'}"; filename*=UTF-8''${encoded}` }
+}
+
+/** Checks what the browser sent: at most 10 files, real base64, a plausible type. */
+function outgoingFiles(files: unknown): OutgoingFile[] {
+  if (files === undefined) return []
+  if (!Array.isArray(files) || files.length > 10) throw new HttpError(400, 'bad_attachment', 'Attach at most 10 files.')
+  return files.map((file: Partial<OutgoingFile>) => {
+    if (typeof file?.filename !== 'string' || typeof file.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.data)) {
+      throw new HttpError(400, 'bad_attachment', 'One of the files could not be read.')
+    }
+    const mimeType = typeof file.mimeType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(file.mimeType) ? file.mimeType.toLowerCase() : 'application/octet-stream'
+    return { filename: file.filename, mimeType, size: Math.floor((file.data.length * 3) / 4), data: file.data }
+  })
+}
+
 /**
- * The message as MIME: text and HTML side by side (multipart/alternative), and pictures that
- * were pasted into the editor sent along as inline parts (multipart/related), like Gmail does.
+ * The message as MIME: text and HTML side by side (multipart/alternative), pictures that
+ * were pasted into the editor sent along as inline parts (multipart/related), like Gmail does,
+ * and attached files around it all (multipart/mixed).
  */
+function mimeMessage(text: string, html: string | undefined, files: OutgoingFile[]): { headers: string[]; body: string } {
+  const message = mimeBody(text, html)
+  if (!files.length) return message
+  const mixed = boundary('mixed')
+  const parts = files.map((file) => {
+    const names = filenameParams(file.filename)
+    return [
+      `--${mixed}`,
+      `Content-Type: ${file.mimeType}; ${names.type}`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; ${names.disposition}`,
+      '',
+      base64Lines(file.data),
+    ].join('\r\n')
+  })
+  return {
+    headers: [`Content-Type: multipart/mixed; boundary="${mixed}"`],
+    body: [`--${mixed}`, ...message.headers, '', message.body, ...parts, `--${mixed}--`, ''].join('\r\n'),
+  }
+}
+
 function mimeBody(text: string, html?: string): { headers: string[]; body: string } {
   const textPart = ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textBase64(text)].join('\r\n')
   if (!html) return { headers: ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64'], body: textBase64(text) }
@@ -554,7 +598,7 @@ export async function send(google: Google, draft: Draft) {
     }
     threadId = thread.id
   }
-  const mime = mimeBody(draft.text ?? '', draft.html)
+  const mime = mimeMessage(draft.text ?? '', draft.html, outgoingFiles(draft.attachments))
   const raw = Buffer.from(`${[...headers, ...mime.headers].join('\r\n')}\r\n\r\n${mime.body}`).toString('base64url')
   await google.request(`${GMAIL}/messages/send`, { method: 'POST', body: JSON.stringify({ raw, threadId }) })
 }

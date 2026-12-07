@@ -26,7 +26,8 @@ import { tooltip, type IconComponent } from './ui'
 // One editor for mail and notes. It writes HTML. Markdown works as a shortcut while typing:
 // "# ", "## ", "### " make headings, "- " and "1. " lists, "> " a quote, "---" a line,
 // **bold**, *italic*, ~~strike~~, `code` and [text](link). Selecting text shows a small bar
-// to change its style. Pictures can be pasted or dropped in; they are made smaller first.
+// to change its style. Pictures can be pasted or dropped in; they are made smaller first. Other
+// files dropped or pasted in go to `onFiles`, when there is one (mail attachments).
 
 export interface RichValue {
   html: string
@@ -52,6 +53,8 @@ export interface RichEditorProps {
   onSubmit?: () => void
   /** Escape while no link is being edited. */
   onEscape?: () => void
+  /** Files other than pictures, dropped or pasted in. Without it, they are ignored. */
+  onFiles?: (files: File[]) => void
 }
 
 /** "example.com" → https://example.com, "sam@x.com" → mailto:. */
@@ -124,7 +127,7 @@ const valueOf = (editor: Editor): RichValue => {
 }
 
 export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEditor(
-  { content, label, placeholder = '', autoFocus, className = '', onChange, onSubmit, onEscape },
+  { content, label, placeholder = '', autoFocus, className = '', onChange, onSubmit, onEscape, onFiles },
   ref,
 ) {
   const changeRef = useRef(onChange)
@@ -133,6 +136,15 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
   submitRef.current = onSubmit
   const escapeRef = useRef(onEscape)
   escapeRef.current = onEscape
+  const filesRef = useRef(onFiles)
+  filesRef.current = onFiles
+  // Pictures go into the text; anything else is handed to onFiles.
+  const takeFiles = (view: EditorView, files: ArrayLike<File> | null | undefined, at?: number) => {
+    const others = Array.from(files ?? []).filter((file) => !file.type.startsWith('image/'))
+    const taken = others.length > 0 && !!filesRef.current
+    if (taken) filesRef.current?.(others)
+    return insertImages(view, files, at) || taken
+  }
   const [linking, setLinking] = useState(false)
   const linkingRef = useRef(false)
   const openLinkRef = useRef<() => boolean>(() => false)
@@ -158,8 +170,8 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: 'rich', 'aria-label': label, 'aria-multiline': 'true', role: 'textbox' },
-      handlePaste: (view, event) => !pastedRichText(event.clipboardData) && insertImages(view, event.clipboardData?.files),
-      handleDrop: (view, event, _slice, moved) => !moved && insertImages(view, event.dataTransfer?.files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
+      handlePaste: (view, event) => !pastedRichText(event.clipboardData) && takeFiles(view, event.clipboardData?.files),
+      handleDrop: (view, event, _slice, moved) => !moved && takeFiles(view, event.dataTransfer?.files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
     },
     onUpdate: ({ editor }) => changeRef.current?.(valueOf(editor)),
   })

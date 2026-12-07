@@ -87,6 +87,8 @@ const placeholder = (name: string) =>
 export function createDemoBackend(): Backend {
   const data = load()
   const uploads = new Map<string, Blob>()
+  // Files attached to mail sent in the demo, for this visit (after a reload they become placeholders).
+  const sentFiles = new Map<string, string>()
 
   const save = () => {
     try {
@@ -260,8 +262,14 @@ export function createDemoBackend(): Backend {
     },
 
     async send(draft) {
+      const id = `m${Date.now()}`
+      const attachments = (draft.attachments ?? []).map((file, index) => {
+        const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
+        sentFiles.set(`${id}:a${index}`, URL.createObjectURL(new Blob([bytes], { type: file.mimeType })))
+        return { id: `a${index}`, messageId: id, filename: file.filename, mimeType: file.mimeType, size: file.size }
+      })
       const message = {
-        id: `m${Date.now()}`,
+        id,
         threadId: draft.threadId ?? `t${Date.now()}`,
         from: { name: DEMO_ACCOUNT.name, email: DEMO_ACCOUNT.email },
         to: draft.to,
@@ -270,7 +278,7 @@ export function createDemoBackend(): Backend {
         snippet: draft.text.slice(0, 140),
         text: draft.text,
         html: draft.html || undefined,
-        attachments: [],
+        attachments,
       }
       if (draft.threadId) {
         findThread(draft.threadId).messages.push(message)
@@ -292,8 +300,8 @@ export function createDemoBackend(): Backend {
       return done(undefined)
     },
 
-    async attachmentUrl(_messageId, _attachmentId, filename) {
-      return placeholder(filename)
+    async attachmentUrl(messageId, attachmentId, filename) {
+      return sentFiles.get(`${messageId}:${attachmentId}`) ?? placeholder(filename)
     },
 
     async listContacts() {
