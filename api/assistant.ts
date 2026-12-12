@@ -5,8 +5,8 @@ import { handle, HttpError, json, readJson } from '../server/http.js'
 // /api/assistant/openapi.json describes it (no key needed); everything else wants
 // "Authorization: Bearer ray_…". See server/assistant.ts.
 //
-// One function serves every path under /api/assistant/: vercel.json rewrites them here (with
-// the path in `__path`), and the dev server falls back to this file.
+// One function serves every path under /api/assistant/: vercel.json rewrites them here, and
+// the dev server falls back to this file.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,13 +21,20 @@ const withCors = (response: Response) => {
   return response
 }
 
+const safeDecode = (segment: string) => {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
 function route(request: Request) {
   const url = new URL(request.url)
-  // The dev server passes paths without "/api" (where its middleware is mounted).
-  const rewritten = url.searchParams.get('__path')
-  url.searchParams.delete('__path')
-  const path = (rewritten ?? url.pathname.replace(/^(\/api)?\/assistant\/?/, '')).replace(/^\/+|\/+$/g, '')
-  return { url, segments: path ? path.split('/') : [] }
+  // Vercel's rewrite keeps the address asked for; the dev server passes it without "/api"
+  // (where its middleware is mounted).
+  const path = url.pathname.replace(/^(\/api)?\/assistant\/?/, '').replace(/^\/+|\/+$/g, '')
+  return { url, segments: path ? path.split('/').map(safeDecode) : [] }
 }
 
 /** The public address of this API, for the OpenAPI document's `servers`. */
@@ -85,7 +92,7 @@ async function serve(request: Request) {
   }
 }
 
-const run = (request: Request) => handle(request, serve).then((r) => { r.headers.set('X-Debug-Url', request.url); return withCors(r) })
+const run = (request: Request) => handle(request, serve).then(withCors)
 
 export const GET = run
 export const POST = run

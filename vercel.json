@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
   "rewrites": [
-    { "source": "/api/assistant/:path+", "destination": "/api/assistant?__path=:path+" },
+    { "source": "/api/assistant/:path+", "destination": "/api/assistant" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
