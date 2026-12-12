@@ -56,7 +56,7 @@ async function serve(request: Request) {
   const notAllowed = () => {
     throw new HttpError(405, 'method_not_allowed', `${method} is not allowed here.`)
   }
-  if (rest.length) throw new HttpError(404, 'not_found', 'Unknown path. See /api/assistant/openapi.json.')
+  if (rest.length) throw new HttpError(404, 'not_found', `Unknown path “/${segments.join('/')}”. See /api/assistant/openapi.json.`)
 
   switch (resource) {
     case 'key':
@@ -81,11 +81,11 @@ async function serve(request: Request) {
       if (method === 'PATCH') return json(await assistant.updateNote(caller, id, await input(), format))
       return notAllowed()
     default:
-      throw new HttpError(404, 'not_found', 'Unknown path. See /api/assistant/openapi.json.')
+      throw new HttpError(404, 'not_found', `Unknown path “/${segments.join('/')}”. See /api/assistant/openapi.json.`)
   }
 }
 
-const run = (request: Request) => handle(request, serve).then(withCors)
+const run = (request: Request) => handle(request, serve).then((r) => { r.headers.set('X-Debug-Url', request.url); return withCors(r) })
 
 export const GET = run
 export const POST = run
