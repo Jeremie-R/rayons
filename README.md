@@ -98,6 +98,7 @@ Every action has a shortcut: <kbd>j</kbd> / <kbd>k</kbd> to move through mail, <
 - **Only what Rayons adds is stored:** projects, notes, uploaded files and your contacts list, in a private database.
 - **Your Google access is encrypted** and only ever used by Rayons' server to talk to Google on your behalf.
 - **Summaries stay on your device**, unless you choose to add your own Claude key.
+- **Your assistant sees only what you allow.** Give your own AI assistant a key to read your projects and notes (editing is a separate switch); mail and events are never shared, and keys can be revoked any time.
 
 [Privacy policy](https://rayons.app.roberrini.com/privacy.html)
 
@@ -130,6 +131,7 @@ Open http://localhost:5175. With no configuration it runs as the demo. To use yo
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how data flows, and why Google stays the record
 - [docs/SETUP.md](docs/SETUP.md): Google Cloud, Supabase and Vercel
 - [docs/ANDROID.md](docs/ANDROID.md): building the Android app and its widgets
+- [docs/ARCHITECTURE.md#assistant-access](docs/ARCHITECTURE.md#assistant-access): the API your own AI assistant uses to read (and maybe edit) projects and notes, described at `/api/assistant/openapi.json`
 - `scripts/screenshots/run.sh` regenerates the pictures in this README from the demo (macOS)
 
 | | |
@@ -137,6 +139,6 @@ Open http://localhost:5175. With no configuration it runs as the demo. To use yo
 | `src/screens` | Home, Inbox, Calendar, Projects, Notes, Settings |
 | `src/mail`, `src/calendar`, `src/notes` | Thread list and reader; calendar views and the event editor; the notes grid |
 | `src/data` | The `Backend` interface, with a demo and a live implementation; a small query cache |
-| `api/`, `server/` | Gmail, Calendar, project and widget endpoints; Google sign-in |
+| `api/`, `server/` | Gmail, Calendar, project, widget and assistant endpoints; Google sign-in |
 | `android/` | The Capacitor app, its widgets and the on-device summary |
 | `supabase/` | Tables, row-level security, storage bucket |

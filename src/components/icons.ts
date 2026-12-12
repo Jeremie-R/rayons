@@ -11,6 +11,8 @@ export {
   Calendar as CalendarIcon,
   CalendarPlus02 as AddEventIcon,
   Check as CheckIcon,
+  Copy01 as CopyIcon,
+  CpuChip01 as AssistantIcon,
   ChevronDown as ChevronDownIcon,
   ChevronLeft as PrevIcon,
   ChevronRight as NextIcon,

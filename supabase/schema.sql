@@ -231,6 +231,24 @@ alter table public.device_tokens enable row level security;
 revoke all on public.device_tokens from anon, authenticated;
 grant select, insert, update, delete on public.device_tokens to service_role;
 
+-- Keys for an outside assistant (api/assistant): read projects and notes, and write them when
+-- allowed. Only a SHA-256 of each key is kept; only the server reads this table.
+create table if not exists public.assistant_keys (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  name text not null default 'Assistant' check (char_length(name) between 1 and 80),
+  key_hash text not null unique,
+  -- The key's first characters, to recognise it in Settings ("ray_Ab12…").
+  hint text not null,
+  can_edit boolean not null default false,
+  created_at timestamptz not null default now(),
+  last_used timestamptz
+);
+create index if not exists assistant_keys_user_id_idx on public.assistant_keys (user_id);
+alter table public.assistant_keys enable row level security;
+revoke all on public.assistant_keys from anon, authenticated;
+grant select, insert, update, delete on public.assistant_keys to service_role;
+
 -- Newer Supabase projects don't grant table access automatically. Grant exactly what's needed;
 -- row-level security still limits signed-in people to their own rows.
 

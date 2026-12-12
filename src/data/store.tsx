@@ -206,4 +206,5 @@ export const keys = {
   files: (id: string) => `projects:${id}:files`,
   notes: 'notes:',
   projectNotes: (id: string) => `notes:project:${id}`,
+  assistantKeys: 'assistant-keys',
 }

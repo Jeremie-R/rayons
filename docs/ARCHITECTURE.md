@@ -115,6 +115,25 @@ Browser ──(5) Bearer <Supabase JWT>──▶ api/gmail, api/calendar, api/pr
 - Scopes: `gmail.modify` (read, label, archive, send; not permanent delete), `calendar.events`, `calendar.calendarlist.readonly`.
 - If Google refuses the refresh token (access revoked, password changed, 7-day expiry in testing mode), the account is marked `reconnect` and the app shows a "Sign in again" bar.
 
+## Assistant access
+
+The person can let their own AI assistant read their projects and notes (Settings → Assistant,
+`src/screens/AssistantPanel.tsx`). Mail, events and Google tokens are never part of it.
+
+- Keys look like `ray_…`. `api/assistant-keys` (signed in) makes, names, limits and revokes them;
+  a new key is shown once and only its SHA-256 is kept (`assistant_keys`, server-only like
+  `device_tokens`). Each key is read-only unless "Allow editing" is on; it shows when it was last used.
+- `api/assistant` (`server/assistant.ts`) answers `Authorization: Bearer ray_…`: list and get
+  projects; list, get and search notes; with an editing key, create and change projects and notes
+  (no deleting). Writes with a read-only key get 403; a revoked key gets 401. Every query is
+  filtered by the key's owner. Responses allow any origin (keys travel in a header, not cookies).
+- `/api/assistant/openapi.json` (no key) describes it in OpenAPI 3.1 for the assistant to import.
+- Notes are stored as the editor's HTML. The API reads them as Markdown (or `format=text|html`)
+  and writes Markdown back as the same HTML (`server/markdown.ts`). A note put in a coloured
+  project takes its colour; renaming a project also renames its Gmail label.
+- One function serves every path: `vercel.json` rewrites `/api/assistant/*` to it, and the dev
+  server falls back to the nearest `api/` file up the path.
+
 ## Mail safety
 
 - HTML mail is sanitised with DOMPurify, then shown in an `<iframe sandbox>` without `allow-scripts`. Links open in a new tab; styles in the mail are dropped.

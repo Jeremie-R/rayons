@@ -1,7 +1,7 @@
 import { api as callApi, ApiError, reportReconnectNeeded, supabase } from '../auth/cloud'
 import { addDays, parseDate, toLocalIso } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import { TAGS, type Account, type CalendarEvent, type CalendarInfo, type Contact, type Note, type NoteDraft, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary, type UnchangedThread } from '../lib/types'
+import { TAGS, type Account, type AssistantKey, type CalendarEvent, type CalendarInfo, type Contact, type Note, type NoteDraft, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary, type UnchangedThread } from '../lib/types'
 import type { Backend } from './backend'
 import { invalidate, keys } from './store'
 import { trackChange } from './sync'
@@ -337,6 +337,16 @@ export function createLiveBackend(userId: string, account: Account): Backend {
     },
     async deleteNote(id) {
       unwrap(await db.from('notes').delete().eq('id', id).select('id'))
+    },
+
+    // Keys are hashed by the server; the browser never reads the table.
+    listAssistantKeys: () => api<AssistantKey[]>('assistant-keys', { action: 'list' }),
+    createAssistantKey: (name, canEdit) => api<{ key: AssistantKey; secret: string }>('assistant-keys', { action: 'create', name, canEdit }),
+    async updateAssistantKey(id, patch) {
+      await api('assistant-keys', { action: 'update', id, ...patch })
+    },
+    async revokeAssistantKey(id) {
+      await api('assistant-keys', { action: 'revoke', id })
     },
 
     async listFiles(projectId) {

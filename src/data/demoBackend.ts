@@ -1,6 +1,6 @@
 import { DAY_MS, parseDate, startOfDay } from '../lib/dates'
 import { isAutomated } from '../lib/contacts'
-import { TAGS, type CalendarEvent, type Contact, type Note, type Person, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary } from '../lib/types'
+import { TAGS, type AssistantKey, type CalendarEvent, type Contact, type Note, type Person, type Project, type ProjectFile, type TagId, type Thread, type ThreadSummary } from '../lib/types'
 import type { Backend } from './backend'
 import { createDemoData, DEMO_ACCOUNT, DEMO_VERSION, type DemoData, type DemoThread } from './demoSeed'
 
@@ -45,6 +45,7 @@ export function resetDemo() {
   try {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(SEEDED_KEY)
+    localStorage.removeItem(KEYS_KEY)
   } catch {
     // Nothing to clear.
   }
@@ -79,6 +80,23 @@ function contactsFrom(data: DemoData): Contact[] {
     }
   }
   return [...byEmail.values()]
+}
+
+/** Assistant keys in the demo: made up, kept in this browser, and they open nothing. */
+const KEYS_KEY = 'rayons:demo-assistant-keys'
+function loadKeys(): AssistantKey[] {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS_KEY) ?? '[]') as AssistantKey[]
+  } catch {
+    return []
+  }
+}
+function saveKeys(keys: AssistantKey[]) {
+  try {
+    localStorage.setItem(KEYS_KEY, JSON.stringify(keys))
+  } catch {
+    // The demo still works for this visit.
+  }
 }
 
 const placeholder = (name: string) =>
@@ -446,6 +464,23 @@ export function createDemoBackend(): Backend {
     async deleteNote(id) {
       data.notes = data.notes.filter((note) => note.id !== id)
       return done(undefined)
+    },
+
+    async listAssistantKeys() {
+      return loadKeys()
+    },
+    async createAssistantKey(name, canEdit) {
+      const bytes = crypto.getRandomValues(new Uint8Array(24))
+      const secret = 'ray_demo_' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+      const key: AssistantKey = { id: `k${Date.now()}`, name: name.trim() || 'Assistant', hint: secret.slice(0, 8), canEdit, createdAt: new Date().toISOString(), lastUsed: null }
+      saveKeys([...loadKeys(), key])
+      return { key, secret }
+    },
+    async updateAssistantKey(id, patch) {
+      saveKeys(loadKeys().map((key) => (key.id === id ? { ...key, ...patch, name: patch.name?.trim() || key.name } : key)))
+    },
+    async revokeAssistantKey(id) {
+      saveKeys(loadKeys().filter((key) => key.id !== id))
     },
 
     async setProjectArchived(id, archived) {

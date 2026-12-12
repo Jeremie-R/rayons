@@ -703,6 +703,123 @@ kbd,
   }
 }
 
+/* Settings → Assistant: the API address, a new key shown once, and the list of keys. */
+.assistant-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assistant-settings .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.assistant-settings code {
+  font-size: var(--text-sm);
+}
+
+.assistant-settings__copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assistant-settings__copy code {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.assistant-settings__secret {
+  font-weight: 500;
+}
+
+.assistant-settings__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 20px;
+  color: var(--ink-muted);
+}
+
+.assistant-settings__form,
+.assistant-settings__fresh {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.assistant-settings__form .field {
+  width: min(100%, 320px);
+}
+
+.assistant-settings__fresh {
+  align-items: stretch;
+}
+
+.assistant-keys {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-key {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-key:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.assistant-key__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.assistant-key__name {
+  width: 100%;
+  margin-left: -6px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 500;
+}
+
+.assistant-key__name:hover,
+.assistant-key__name:focus-visible {
+  border-color: var(--line);
+}
+
+.assistant-key__meta {
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 719px) {
+  .assistant-key {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .assistant-key__main {
+    flex-basis: 100%;
+  }
+}
+
 /* A small likeness of the widget, in the chosen colour. */
 .widget-preview {
   display: flex;

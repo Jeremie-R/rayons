@@ -13,8 +13,15 @@ function apiFunctions(): Plugin {
     configureServer(server) {
       server.middlewares.use('/api', async (req, res) => {
         const url = new URL(req.url ?? '/', 'http://localhost')
-        const file = `api${url.pathname.replace(/\/$/, '')}.ts`
-        if (!/^api(\/[a-z0-9-]+)+\.ts$/.test(file) || !existsSync(file)) {
+        // The nearest file up the path: /api/assistant/notes/1 → api/assistant.ts when there is
+        // no api/assistant/notes/1.ts (on Vercel, vercel.json rewrites those paths to it).
+        const segments = url.pathname.split('/').filter(Boolean)
+        let file: string | undefined
+        for (let i = segments.length; i > 0 && !file; i--) {
+          const candidate = `api/${segments.slice(0, i).join('/')}.ts`
+          if (/^api(\/[a-z0-9-]+)+\.ts$/.test(candidate) && existsSync(candidate)) file = candidate
+        }
+        if (!file) {
           res.statusCode = 404
           res.end()
           return

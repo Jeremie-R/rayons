@@ -1,5 +1,6 @@
 import type {
   Account,
+  AssistantKey,
   CalendarEvent,
   CalendarInfo,
   Contact,
@@ -85,4 +86,11 @@ export interface Backend {
   createNote(draft: NoteDraft): Promise<Note>
   updateNote(id: string, patch: Partial<NoteDraft>): Promise<void>
   deleteNote(id: string): Promise<void>
+
+  // Keys for an outside assistant (Settings → Assistant), on api/assistant
+  listAssistantKeys(): Promise<AssistantKey[]>
+  /** The secret is returned this once; only its hash is kept. */
+  createAssistantKey(name: string, canEdit: boolean): Promise<{ key: AssistantKey; secret: string }>
+  updateAssistantKey(id: string, patch: { name?: string; canEdit?: boolean }): Promise<void>
+  revokeAssistantKey(id: string): Promise<void>
 }

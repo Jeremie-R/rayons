@@ -161,6 +161,18 @@ export interface Note {
 
 export type NoteDraft = Pick<Note, 'title' | 'body' | 'tag' | 'projectId' | 'pinned'>
 
+/** A key an outside assistant uses to read (and maybe edit) projects and notes (api/assistant). */
+export interface AssistantKey {
+  id: string
+  name: string
+  /** The key's first characters ("ray_Ab12"), to recognise it. */
+  hint: string
+  /** Off: read only. */
+  canEdit: boolean
+  createdAt: string
+  lastUsed: string | null
+}
+
 export interface ProjectFile {
   id: string
   projectId: string
