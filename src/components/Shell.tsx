@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { FileViewerProvider } from '../files/FileViewer'
 import { useIsMobile } from '../lib/hooks'
 import { ComposeProvider } from '../mail/Composer'
 import { CommandBar } from './CommandBar'
@@ -39,10 +40,12 @@ export function Shell({ banner }: { banner?: ReactNode }) {
       )}
       <div className="shell__main">
         {banner}
-        <ComposeProvider>
-          <Outlet />
-          <CommandBar />
-        </ComposeProvider>
+        <FileViewerProvider>
+          <ComposeProvider>
+            <Outlet />
+            <CommandBar />
+          </ComposeProvider>
+        </FileViewerProvider>
       </div>
       <GlobalShortcuts />
       {mobile && <SyncStatus placement="float" />}

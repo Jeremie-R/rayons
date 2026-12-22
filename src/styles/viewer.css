@@ -1,0 +1,89 @@
+/* The file viewer on phones (src/files/FileViewer.tsx): PDFs and pictures, full screen. */
+
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--selected);
+  color: var(--ink);
+}
+
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: fade-in 0.16s var(--ease);
+}
+
+.viewer__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+
+.viewer__header .icon-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.viewer__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer__area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* One finger scrolls; two are ours (ZoomArea.tsx). */
+  touch-action: pan-x pan-y;
+  outline: none;
+}
+
+/* As wide as the pages when zoomed in, so both edges can be reached. */
+.viewer__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  min-width: 100%;
+  padding: 8px 8px calc(16px + var(--safe-bottom));
+}
+
+.viewer__page {
+  flex: none;
+  width: var(--page-width);
+  background: #fff;
+}
+
+.viewer__page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer__message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}

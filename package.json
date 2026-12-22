@@ -1,7 +1,7 @@
 {
   "name": "rayons",
   "private": true,
-  "version": "0.3.4",
+  "version": "0.3.5",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -24,6 +24,7 @@
     "@tiptap/starter-kit": "3.33.1",
     "@untitledui/icons": "0.0.23",
     "dompurify": "^3.5.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router": "^8.4.0"

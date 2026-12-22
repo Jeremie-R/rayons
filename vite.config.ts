@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import pdfjs from 'pdfjs-dist/package.json' with { type: 'json' }
 import pkg from './package.json' with { type: 'json' }
 
 // Runs the Vercel functions in api/ on the dev server, so `bun run dev` is the whole app.
@@ -61,6 +63,33 @@ function apiFunctions(): Plugin {
   }
 }
 
+// The files pdf.js reads by name while it draws a PDF (src/files/PdfPages.tsx): fonts for PDFs
+// that don't bring their own, character maps, picture decoders. The version is in the path, as
+// assets/ is cached for good.
+function pdfjsFiles(): Plugin {
+  const folders = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
+  const base = `/assets/pdfjs-${pdfjs.version}/`
+  let outDir = 'dist'
+  return {
+    name: 'rayons-pdfjs',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use(base, (req, res, next) => {
+        const [folder, name] = (req.url ?? '').split('?')[0].slice(1).split('/')
+        const file = `node_modules/pdfjs-dist/${folder}/${name}`
+        if (!folders.includes(folder) || !/^[\w.-]+$/.test(name ?? '') || !existsSync(file)) return next()
+        res.end(readFileSync(file))
+      })
+    },
+    closeBundle() {
+      if (!existsSync(outDir)) return
+      for (const folder of folders) cpSync(`node_modules/pdfjs-dist/${folder}`, `${outDir}${base}${folder}`, { recursive: true })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // The api/ functions read their settings from process.env, as on Vercel, where every
   // variable (VITE_ ones included) reaches the functions. Only VITE_ ones reach the browser.
@@ -69,8 +98,8 @@ export default defineConfig(({ mode }) => {
     if (process.env[name] === undefined) process.env[name] = value
   }
   return {
-    plugins: [react(), apiFunctions()],
-    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+    plugins: [react(), apiFunctions(), pdfjsFiles()],
+    define: { __APP_VERSION__: JSON.stringify(pkg.version), __PDFJS_VERSION__: JSON.stringify(pdfjs.version) },
     server: { host: true, port: 5175 },
   }
 })

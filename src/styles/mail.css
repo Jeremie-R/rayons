@@ -1167,3 +1167,8 @@
   opacity: 1 !important;
   animation: spin 0.8s linear infinite;
 }
+
+/* "Check for new mail" while it does. */
+.icon-button.is-spinning svg {
+  animation: spin 0.8s linear infinite;
+}

@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { CheckIcon, ComposeIcon, FilterIcon, InboxIcon, SearchIcon } from '../components/icons'
-import { Menu, MenuItem } from '../components/overlays'
+import { CheckIcon, ComposeIcon, FilterIcon, InboxIcon, RetryIcon, SearchIcon } from '../components/icons'
+import { Menu, MenuItem, useFeedback } from '../components/overlays'
 import { Illustration } from '../components/Illustration'
 import { Button, EmptyState, ErrorNote, IconButton, Loading, tooltip } from '../components/ui'
 import { ListEdge, useListHidden, useListWidth } from '../components/ResizeHandle'
-import { keys, prefetch, updateCached, useBackend, useQuery } from '../data/store'
+import { invalidate, keys, prefetch, updateCached, useBackend, useQuery } from '../data/store'
 import { useIsMobile } from '../lib/hooks'
 import { useShortcut } from '../lib/shortcuts'
 import { tagLabel } from '../lib/tags'
 import { TAGS, type MailBox, type TagId, type ThreadQuery } from '../lib/types'
 import { useCompose } from '../mail/Composer'
 import { usePullToRefresh } from '../lib/usePullToRefresh'
-import { useMailActions } from '../mail/actions'
+import { errorText, useMailActions } from '../mail/actions'
 import { inboxOrder, ThreadList } from '../mail/ThreadList'
 import { ThreadView } from '../mail/ThreadView'
 
@@ -48,11 +48,29 @@ export function InboxScreen() {
   const query: ThreadQuery = { box, tag, search }
   const threadsKey = `${keys.threads}${JSON.stringify(query)}`
   const { data, error, reload } = useQuery(threadsKey, () => backend.listThreads(query))
+  const notify = useFeedback()
+  const refresh = async () => {
+    try {
+      const fresh = await backend.listThreads(query)
+      updateCached(threadsKey, () => fresh)
+      // The list showed an error: load it again properly, which clears it.
+      if (error) reload()
+    } catch (reason) {
+      notify(`Couldn’t check for new mail: ${errorText(reason)}`, { tone: 'error' })
+    }
+  }
   // Phones: pull the list down from the top to fetch new mail.
-  const pullRefresh = usePullToRefresh<HTMLDivElement>(async () => {
-    const fresh = await backend.listThreads(query)
-    updateCached(threadsKey, () => fresh)
-  })
+  const pullRefresh = usePullToRefresh<HTMLDivElement>(refresh)
+  // Desktop: the button by the title (or ⇧R), which also looks for replies in the open conversation.
+  const [checking, setChecking] = useState(false)
+  const checkMail = async () => {
+    if (checking) return
+    setChecking(true)
+    if (threadId) invalidate(keys.thread(threadId))
+    // At least one turn of the icon, so a quick answer still shows.
+    await Promise.all([refresh(), new Promise((resolve) => setTimeout(resolve, 800))])
+    setChecking(false)
+  }
   const { data: projects } = useQuery(keys.projects, () => backend.listProjects())
 
   // Unread threads opened during this visit keep their place in the list (see inboxOrder).
@@ -121,6 +139,7 @@ export function InboxScreen() {
     if (next && next.id !== threadId) openThread(next.id)
   }
   useShortcut('c', () => compose.open())
+  useShortcut('R', () => void checkMail())
   useShortcut('j', () => step(1))
   useShortcut('k', () => step(-1))
   useShortcut('/', () => searchInput.current?.focus())
@@ -156,6 +175,17 @@ export function InboxScreen() {
           <header className="list-pane__header">
             <div className="list-pane__title">
               <h1>{TITLES[box]}</h1>
+              {!mobile && (
+                <IconButton
+                  icon={RetryIcon}
+                  label={checking ? 'Checking for new mail…' : 'Check for new mail'}
+                  shortcut="R"
+                  size={20}
+                  className={checking ? 'is-spinning' : ''}
+                  aria-busy={checking}
+                  onClick={() => void checkMail()}
+                />
+              )}
               <IconButton icon={ComposeIcon} label="New message" shortcut="c" variant="round" onClick={() => compose.open()} />
             </div>
             <div className="search">

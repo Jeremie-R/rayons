@@ -9,10 +9,11 @@ import { colourTrigger, TagPicker } from '../components/pickers'
 import { Editor } from '../components/Editor'
 import { Button, EmptyState, ErrorNote, EventDot, IconButton, Loading } from '../components/ui'
 import { invalidate, keys, updateCached, useBackend, useQuery } from '../data/store'
+import { useOpenFile } from '../files/FileViewer'
 import { formatBytes, formatDay, formatTime, parseDate } from '../lib/dates'
 import { useAutosave, useIsMobile } from '../lib/hooks'
 import { asEditorHtml } from '../lib/html'
-import { descriptionText, openExternal, withShortLinks } from '../lib/links'
+import { descriptionText, withShortLinks } from '../lib/links'
 import { planProjectTag, question } from '../lib/linking'
 import { useShortcut } from '../lib/shortcuts'
 import type { CalendarEvent, Note, Project, ProjectFile, Tag, ThreadSummary } from '../lib/types'
@@ -278,6 +279,7 @@ function FilesSection({ project }: { project: Project }) {
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(0)
 
+  const openFile = useOpenFile()
   const upload = async (list: FileList | File[]) => {
     const all = [...list]
     setUploading((n) => n + all.length)
@@ -293,14 +295,12 @@ function FilesSection({ project }: { project: Project }) {
     invalidate(keys.files(project.id), keys.projects)
   }
 
-  const open = async (file: ProjectFile) => {
-    try {
-      const url = file.source === 'mail' && file.messageId && file.attachmentId ? await backend.attachmentUrl(file.messageId, file.attachmentId, file.name, file.mimeType) : await backend.fileUrl(file)
-      openExternal(url)
-    } catch (error) {
-      notify(errorText(error), { tone: 'error' })
-    }
-  }
+  const open = (file: ProjectFile) =>
+    openFile({
+      name: file.name,
+      mimeType: file.mimeType,
+      url: () => (file.source === 'mail' && file.messageId && file.attachmentId ? backend.attachmentUrl(file.messageId, file.attachmentId, file.name, file.mimeType) : backend.fileUrl(file)),
+    })
 
   const remove = async (file: ProjectFile) => {
     if (!confirm(`Delete ${file.name} from this project?`)) return

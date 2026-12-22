@@ -67,7 +67,7 @@ Quick notes in a colourful grid. Pin the ones you need often, give a note a colo
 
 ## Made for your phone too
 
-On a phone, Rayons is a proper app: a tab bar, pull to refresh, light and dark themes, and pinch to zoom on wide newsletters.
+On a phone, Rayons is a proper app: a tab bar, pull to refresh, light and dark themes, attached PDFs and pictures that open right there, and pinch to zoom on wide newsletters.
 
 <p align="center">
   <img src="docs/screenshots/phone-home.jpg" alt="Home on a phone" width="200">

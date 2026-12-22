@@ -32,6 +32,10 @@ means adding that key's SHA-256 there, or sign-in replies won't open the app dir
 - **System bars**: drawn edge to edge; the page pads itself with `env(safe-area-inset-*)`, and the
   bar icons follow the app's light or dark theme (`src/lib/theme.ts`).
 
+- **Attachments**: a web view can't open files in a new tab, so PDFs and pictures open in Rayons'
+  own viewer, and other files go to the phone's app for them (`FilesPlugin`: a copy in the app's
+  cache, shared through the FileProvider with the app picked, deleted after an hour).
+
 ## Widgets
 
 `android/app/src/main/java/com/roberrini/rayons/`:

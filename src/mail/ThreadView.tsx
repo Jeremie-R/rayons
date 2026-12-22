@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { EventDialog, newDraft, type EventEditing } from '../calendar/EventDialog'
 import { AddEventIcon, AddToProjectIcon, ArchiveIcon, AttachmentIcon, BackIcon, CalendarIcon, DownIcon, FolderIcon, InboxIcon, LinkIcon, MailIcon, MoreIcon, PlusIcon, ReplyIcon, SpamIcon, TranslateIcon, TrashIcon, UnsubscribeIcon, UpIcon } from '../components/icons'
-import { Menu, MenuItem, MenuSeparator, useFeedback } from '../components/overlays'
+import { Menu, MenuItem, MenuSeparator } from '../components/overlays'
 import { ProjectPicker, TagPicker, colourTrigger } from '../components/pickers'
 import { Avatar, ErrorNote, EventDot, IconButton, Loading, tooltip } from '../components/ui'
 import { keys, useBackend, useQuery } from '../data/store'
+import { useOpenFile } from '../files/FileViewer'
 import { formatDay, formatListDate, formatTime, parseDate } from '../lib/dates'
 import { guessDate } from '../lib/guessDate'
 import { useIsMobile } from '../lib/hooks'
@@ -13,7 +14,7 @@ import { useShortcut } from '../lib/shortcuts'
 import { withShortLinks } from '../lib/links'
 import { projectTag } from '../lib/tags'
 import type { Attachment, CalendarEvent, Message, Thread } from '../lib/types'
-import { errorText, useMailActions } from './actions'
+import { useMailActions } from './actions'
 import { replyAllRecipients, ReplyComposer } from './Composer'
 import { participants } from '../lib/contacts'
 import { LinkEventDialog } from './LinkEventDialog'
@@ -395,20 +396,13 @@ function MessageItem({
 
 export function AttachmentChips({ attachments }: { attachments: Attachment[] }) {
   const backend = useBackend()
-  const notify = useFeedback()
-  const open = async (attachment: Attachment) => {
-    try {
-      const url = await backend.attachmentUrl(attachment.messageId, attachment.id, attachment.filename, attachment.mimeType)
-      const link = document.createElement('a')
-      link.href = url
-      link.target = '_blank'
-      link.rel = 'noopener'
-      if (!attachment.mimeType.startsWith('image/') && attachment.mimeType !== 'application/pdf') link.download = attachment.filename
-      link.click()
-    } catch (error) {
-      notify(errorText(error), { tone: 'error' })
-    }
-  }
+  const openFile = useOpenFile()
+  const open = (attachment: Attachment) =>
+    openFile({
+      name: attachment.filename,
+      mimeType: attachment.mimeType,
+      url: () => backend.attachmentUrl(attachment.messageId, attachment.id, attachment.filename, attachment.mimeType),
+    })
   return (
     <div className="chips" aria-label="Attachments">
       {attachments.map((attachment) => (

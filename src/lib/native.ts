@@ -50,3 +50,22 @@ interface WidgetsPlugin {
 }
 
 export const Widgets = registerPlugin<WidgetsPlugin>('RayonsWidgets')
+
+/** Files in the phone's own apps (android/…/FilesPlugin.java). */
+interface FilesPlugin {
+  /** `data` is base64. Rejects when no app on the phone takes it. */
+  open(options: { name: string; mimeType: string; data: string }): Promise<void>
+}
+
+const Files = registerPlugin<FilesPlugin>('RayonsFiles')
+
+/** Hands a file to another app on the phone: the one for its type, or the share sheet. */
+export async function openInAnotherApp(name: string, mimeType: string, blob: Blob) {
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+  await Files.open({ name, mimeType, data })
+}

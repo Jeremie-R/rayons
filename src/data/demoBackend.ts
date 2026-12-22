@@ -99,8 +99,30 @@ function saveKeys(keys: AssistantKey[]) {
   }
 }
 
-const placeholder = (name: string) =>
-  URL.createObjectURL(new Blob([`This is a demo file (${name}). Connect your Google account to see real attachments.`], { type: 'text/plain' }))
+const placeholder = (name: string) => {
+  const words = [`This is a demo file (${name}).`, 'Connect your Google account to see real attachments.']
+  return URL.createObjectURL(/\.pdf$/i.test(name) ? demoPdf(words) : new Blob([words.join(' ')], { type: 'text/plain' }))
+}
+
+/** A real two-page PDF with a few words on it, so the demo's PDFs open like yours would. */
+function demoPdf(words: string[]) {
+  const page = (number: number) => {
+    const lines = [...words, `Page ${number} of 2`].map((line) => `(${line.replace(/[^\x20-\x7e]/g, '?').replace(/[\\()]/g, '\\$&')}) Tj T*`)
+    const text = `BT /F1 16 Tf 28 TL 56 760 Td ${lines.join(' ')} ET`
+    return `<< /Length ${text.length} >>\nstream\n${text}\nendstream`
+  }
+  const leaf = (contents: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents ${contents} 0 R >>`
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>', leaf(5), leaf(6), page(1), page(2), '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  let pdf = '%PDF-1.4\n'
+  const offsets = objects.map((object, i) => {
+    const offset = pdf.length
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`
+    return `${String(offset).padStart(10, '0')} 00000 n \n`
+  })
+  const start = pdf.length
+  pdf += `xref\n0 8\n0000000000 65535 f \n${offsets.join('')}trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`
+  return new Blob([pdf], { type: 'application/pdf' })
+}
 
 export function createDemoBackend(): Backend {
   const data = load()

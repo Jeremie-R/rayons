@@ -97,6 +97,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
     items: [
       ['c', 'New message'],
       ['/', 'Search'],
+      ['R', 'Check for new mail'],
       ['j', 'Next conversation'],
       ['k', 'Previous conversation'],
       ['u', 'Back to the list'],
