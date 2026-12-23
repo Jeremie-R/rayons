@@ -1,10 +1,13 @@
 import { Dashes, LINE, Sparkle, Squares, Sunburst, useGrain } from '../components/art'
+import { useArtStyle } from '../lib/artStyle'
 import { hand } from '../lib/strokes'
 import type { CalendarEvent } from '../lib/types'
+import { CubistEvent } from './CubistEvents'
 
 // A picture for an event, like Google Calendar's: chosen from words in the title ("coffee",
 // "fika", "flight"…), or picked by hand in the event form (kept on the event in Google as a
-// private property). All drawn here, so nothing is fetched.
+// private property). All drawn here, so nothing is fetched. Each has a cubist twin in
+// CubistEvents.tsx (Settings → Appearance).
 
 export const ART_THEMES = ['coffee', 'meal', 'drinks', 'travel', 'party', 'sport', 'health', 'call', 'learn', 'delivery', 'show', 'nature'] as const
 export type ArtTheme = (typeof ART_THEMES)[number]
@@ -205,11 +208,12 @@ export function EventArt({ event, compact }: { event: Pick<CalendarEvent, 'title
 
 /** `compact`: only the middle of the picture, for small cards. */
 export function ArtFor({ theme, compact }: { theme: ArtTheme; compact?: boolean }) {
-  const { defs, grain } = useGrain()
+  const { id, defs, grain } = useGrain()
+  const cubist = useArtStyle() === 'cubist'
   return (
     <svg className={`event-art ${compact ? 'event-art--compact' : ''}`} viewBox={compact ? '76 4 200 112' : '0 0 340 120'} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       {defs}
-      <Scene theme={theme} grain={grain} />
+      {cubist ? <CubistEvent theme={theme} id={id} grain={grain} /> : <Scene theme={theme} grain={grain} />}
     </svg>
   )
 }

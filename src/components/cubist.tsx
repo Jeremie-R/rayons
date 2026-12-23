@@ -9,33 +9,33 @@ import { LINE } from './art'
 
 type Colour = 'pink' | 'blue' | 'periwinkle' | 'coral' | 'dark' | 'paper'
 
-const poly = (...points: [number, number][]) => `M${points.map((p) => p.join(' ')).join(' L')} Z`
-const disc = (x: number, y: number, r: number) => `M${x - r} ${y} A${r} ${r} 0 1 1 ${x + r} ${y} A${r} ${r} 0 1 1 ${x - r} ${y} Z`
+export const poly = (...points: [number, number][]) => `M${points.map((p) => p.join(' ')).join(' L')} Z`
+export const disc = (x: number, y: number, r: number) => `M${x - r} ${y} A${r} ${r} 0 1 1 ${x + r} ${y} A${r} ${r} 0 1 1 ${x - r} ${y} Z`
 const on = (x: number, y: number, r: number, degrees: number) => [x + r * Math.cos((degrees * Math.PI) / 180), y + r * Math.sin((degrees * Math.PI) / 180)].map((n) => Math.round(n * 10) / 10).join(' ')
 /** A slice of a disc, from one angle to another (0 points right, 90 down). */
-const wedge = (x: number, y: number, r: number, from: number, to: number) => `M${x} ${y} L${on(x, y, r, from)} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${on(x, y, r, to)} Z`
-const rays = (x: number, y: number, inner: number, outer: number, from: number, to: number, count: number) =>
+export const wedge = (x: number, y: number, r: number, from: number, to: number) => `M${x} ${y} L${on(x, y, r, from)} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${on(x, y, r, to)} Z`
+export const rays = (x: number, y: number, inner: number, outer: number, from: number, to: number, count: number) =>
   Array.from({ length: count }, (_, i) => from + ((to - from) * (i + 0.5)) / count)
     .map((a) => `M${on(x, y, inner, a)} L${on(x, y, outer, a)}`)
     .join(' ')
 /** Strokes across a plane: from the edge a–b to the edge c–d. */
-const hatch = (a: [number, number], b: [number, number], c: [number, number], d: [number, number], count: number) =>
+export const hatch = (a: [number, number], b: [number, number], c: [number, number], d: [number, number], count: number) =>
   Array.from({ length: count }, (_, i) => (i + 0.5) / count)
     .map((t) => `M${a[0] + (b[0] - a[0]) * t} ${a[1] + (b[1] - a[1]) * t} L${c[0] + (d[0] - c[0]) * t} ${c[1] + (d[1] - c[1]) * t}`)
     .join(' ')
 const mirror = (points: Point[], width: number): Point[] => points.map(([x, y, corner]) => (corner ? [width - x, y, corner] : [width - x, y]))
 
-function Plane({ d, c }: { d: string; c: Colour }) {
+export function Plane({ d, c }: { d: string; c: Colour }) {
   return <path className={`art-${c}`} d={d} />
 }
 
 /** Lines on the planes. Outside a `Planes` they follow the page: dark by day, light at night. */
-function Lines({ d, width = LINE }: { d: string; width?: number }) {
+export function Lines({ d, width = LINE }: { d: string; width?: number }) {
   return <path className="art-ink art-line" d={d} strokeWidth={width} />
 }
 
 /** Only what falls inside a shape: how a crossing gets its own colour. */
-function Inside({ id, of, children }: { id: string; of: string; children: ReactNode }) {
+export function Inside({ id, of, children }: { id: string; of: string; children: ReactNode }) {
   return (
     <>
       <clipPath id={id}>
@@ -46,7 +46,7 @@ function Inside({ id, of, children }: { id: string; of: string; children: ReactN
   )
 }
 
-function Eye({ x, y, size, angle = 0, closed = false }: { x: number; y: number; size: number; angle?: number; closed?: boolean }) {
+export function Eye({ x, y, size, angle = 0, closed = false }: { x: number; y: number; size: number; angle?: number; closed?: boolean }) {
   return (
     <g transform={`translate(${x} ${y}) rotate(${angle})`}>
       {closed ? (
@@ -62,7 +62,7 @@ function Eye({ x, y, size, angle = 0, closed = false }: { x: number; y: number; 
 }
 
 /** A diamond, half filled. */
-function Facet({ x, y, r }: { x: number; y: number; r: number }) {
+export function Facet({ x, y, r }: { x: number; y: number; r: number }) {
   const w = r * 0.7
   return (
     <>
@@ -73,7 +73,7 @@ function Facet({ x, y, r }: { x: number; y: number; r: number }) {
 }
 
 /** Solid squares touching at their corners. */
-function Checks({ x, y, cells, size = 11, angle = 0 }: { x: number; y: number; cells: [number, number][]; size?: number; angle?: number }) {
+export function Checks({ x, y, cells, size = 11, angle = 0 }: { x: number; y: number; cells: [number, number][]; size?: number; angle?: number }) {
   return (
     <g className="art-periwinkle" transform={`rotate(${angle} ${x} ${y})`}>
       {cells.map(([i, j]) => (
