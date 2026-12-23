@@ -145,4 +145,5 @@ The person can let their own AI assistant read their projects and notes (Setting
 - `src/data/backend.ts` is the only thing screens talk to. `demoBackend` (in-browser, seeded by `demoSeed.ts`) and `liveBackend` implement it, so every screen works without an account and the demo is a real test of the UI.
 - `src/data/store.tsx`: `useQuery(key, fetcher)` plus `invalidate(prefix)`. Keys are listed in `keys`.
 - Layout: a 64px rail, a 352px list and a detail pane from 720px up; below that one pane at a time with a tab bar. Desktop follows the Figma file; the phone layout is our proposal.
+- Illustrations are drawn in code: `src/components/art.tsx` (shapes and people) and `src/components/cubist.tsx` (the cubist set, chosen in Settings → Appearance and kept on the device, `src/lib/artStyle.ts`). Lines are contours through hand-placed points (`src/lib/strokes.ts`), not SVG displacement filters, which leave jagged edges. Event pictures (`src/calendar/EventArt.tsx`) have one style.
 - Styles are plain CSS with tokens in `src/styles/tokens.css`. Contrast changes from the Figma file are listed at the top of that file.

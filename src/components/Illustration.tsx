@@ -1,31 +1,38 @@
-import { Dashes, LINE, Sitting, Sparkle, Squares, Standing, Sunburst, useArtFilters } from './art'
+import { useArtStyle } from '../lib/artStyle'
+import { Carrier, Cheerer, Dashes, Ladder, Line, Reader, Sparkle, Squares, Sunburst, useGrain } from './art'
+import { CubistCube, CubistFaces, CubistFish, CubistLetter } from './cubist'
 
 // Abstract scenes for empty places: flat grainy shapes, black drawn lines, outlined people.
-// They stay small and to the side; the app around them is plain white.
+// They stay small and to the side; the app around them is plain white. Each has a cubist twin
+// (Settings → Appearance).
 
 export type IllustrationKind = 'inbox' | 'clear' | 'project' | 'sidebar'
 
+const CUBIST = { inbox: CubistLetter, clear: CubistFaces, project: CubistCube, sidebar: CubistFish }
+
 export function Illustration({ kind, className = '' }: { kind: IllustrationKind; className?: string }) {
-  const { defs, grain, hand } = useArtFilters()
+  const { id, defs, grain } = useGrain()
+  const cubist = useArtStyle() === 'cubist'
+  const Cubist = CUBIST[kind]
   const height = kind === 'sidebar' ? 170 : 240
   return (
     <svg className={`illustration illustration--${kind} ${className}`} viewBox={`0 0 320 ${height}`} role="presentation" aria-hidden="true">
       {defs}
-      {kind === 'inbox' && <Inbox grain={grain} hand={hand} />}
-      {kind === 'clear' && <Clear grain={grain} hand={hand} />}
-      {kind === 'project' && <Project grain={grain} hand={hand} />}
-      {kind === 'sidebar' && <Sidebar grain={grain} hand={hand} />}
+      {cubist && <Cubist id={id} grain={grain} />}
+      {!cubist && kind === 'inbox' && <Inbox grain={grain} />}
+      {!cubist && kind === 'clear' && <Clear grain={grain} />}
+      {!cubist && kind === 'project' && <Project grain={grain} />}
+      {!cubist && kind === 'sidebar' && <Sidebar grain={grain} />}
     </svg>
   )
 }
 
 interface SceneProps {
   grain: string
-  hand: string
 }
 
 /** No conversation open: someone reading a letter on an arch, a sun coming up behind. */
-function Inbox({ grain, hand }: SceneProps) {
+function Inbox({ grain }: SceneProps) {
   return (
     <>
       <g filter={grain}>
@@ -36,17 +43,17 @@ function Inbox({ grain, hand }: SceneProps) {
       </g>
       <Squares x={22} y={140} cols={3} rows={3} size={12} gap={5} angle={-10} skip={[2, 6]} />
       <Sunburst cx={262} cy={70} inner={8} outer={44} count={30} />
-      <Sitting x={150} y={170} scale={0.95} arms="read" hand={hand} />
-      <path className="art-ink art-line" d="M196 104 C214 98 222 84 214 76 C206 68 196 80 206 88 C220 98 236 88 238 72" strokeWidth={LINE} filter={hand} />
+      <Reader x={152} y={170} scale={0.5} />
+      <Line d="M203 94 C208 84 206 72 199 70 C191 68 189 79 197 81 C206 83 213 72 209 56" />
       <Sparkle x={182} y={40} r={7} />
       <Sparkle x={300} y={150} r={8} />
-      <Dashes lines={[[226, 122, 240, 128], [232, 138, 248, 138]]} />
+      <Dashes lines={[[232, 122, 246, 128], [238, 138, 254, 138]]} />
     </>
   )
 }
 
 /** Inbox all clear: someone cheering under a big sun. */
-function Clear({ grain, hand }: SceneProps) {
+function Clear({ grain }: SceneProps) {
   return (
     <>
       <g filter={grain}>
@@ -56,10 +63,10 @@ function Clear({ grain, hand }: SceneProps) {
         <path className="art-periwinkle" d="M118 240 A44 44 0 0 1 206 240 Z" />
       </g>
       <Sunburst cx={160} cy={74} inner={12} outer={58} count={34} />
-      <Standing x={160} y={236} scale={0.92} pose="cheer" hand={hand} />
+      <Cheerer x={160} y={237} scale={0.47} />
       <Squares x={250} y={40} cols={3} rows={2} size={12} gap={5} angle={12} skip={[4]} />
-      <path className="art-ink art-line" d="M44 150 C28 116 40 82 72 74" strokeWidth={LINE} filter={hand} />
-      <path className="art-ink art-line" d="M62 66 L73 74 L62 84" strokeWidth={LINE} filter={hand} />
+      <Line d="M44 150 C28 116 40 82 72 74" />
+      <Line d="M62 66 L73 74 L62 84" />
       <Sparkle x={250} y={118} r={8} />
       <Sparkle x={34} y={42} r={6} />
       <Dashes lines={[[100, 120, 112, 128], [210, 124, 222, 116]]} />
@@ -68,7 +75,7 @@ function Clear({ grain, hand }: SceneProps) {
 }
 
 /** No project open: a stack of shapes with a ladder, someone bringing a card. */
-function Project({ grain, hand }: SceneProps) {
+function Project({ grain }: SceneProps) {
   return (
     <>
       <g filter={grain}>
@@ -77,19 +84,11 @@ function Project({ grain, hand }: SceneProps) {
         <path className="art-coral" d="M128 26 C150 38 160 62 146 80 C132 96 108 88 108 68 C108 52 120 44 128 26 Z" />
         <circle className="art-periwinkle" cx={286} cy={196} r={20} />
       </g>
-      <g className="art-ink art-line" strokeWidth={LINE} filter={hand}>
-        <path d="M262 240 L240 132 M282 240 L260 132" />
-        {[0, 1, 2, 3, 4].map((i) => {
-          const t = 0.14 + i * 0.18
-          const y = 240 - 108 * t
-          return <line key={i} x1={262 - 22 * t} y1={y} x2={282 - 22 * t} y2={y} />
-        })}
-      </g>
-      <Standing x={86} y={236} scale={0.92} pose="hold" hand={hand} />
-      <rect className="art-drawn" x={84} y={166} width={18} height={18} rx={1.5} strokeWidth={LINE} transform="rotate(-8 93 175)" filter={hand} />
-      <Squares x={116} y={128} cols={2} rows={1} size={13} gap={10} angle={-20} />
-      <path className="art-ink art-line" d="M40 186 C22 140 44 92 92 82" strokeWidth={LINE} filter={hand} />
-      <path className="art-ink art-line" d="M82 74 L93 82 L82 92" strokeWidth={LINE} filter={hand} />
+      <Ladder x={262} y={240} height={108} lean={-22} />
+      <Carrier x={84} y={239} scale={0.48} />
+      <Squares x={122} y={122} cols={2} rows={1} size={13} gap={10} angle={-20} />
+      <Line d="M30 176 C16 136 40 92 88 82" />
+      <Line d="M78 74 L89 82 L78 92" />
       <Sparkle x={262} y={60} r={9} />
       <Sparkle x={40} y={40} r={6} />
     </>
@@ -97,7 +96,7 @@ function Project({ grain, hand }: SceneProps) {
 }
 
 /** The empty bottom of a list: a few shapes, no people. */
-function Sidebar({ grain, hand }: SceneProps) {
+function Sidebar({ grain }: SceneProps) {
   return (
     <>
       <g filter={grain}>
@@ -107,7 +106,7 @@ function Sidebar({ grain, hand }: SceneProps) {
       </g>
       <Sunburst cx={208} cy={88} inner={6} outer={30} count={24} width={2} />
       <Squares x={40} y={40} cols={3} rows={2} size={11} gap={4} angle={-8} skip={[2]} />
-      <path className="art-ink art-line" d="M118 158 C140 150 142 128 128 126 C116 124 116 142 134 146 C158 152 170 132 178 118" strokeWidth={2} filter={hand} />
+      <Line d="M118 158 C140 150 142 128 128 126 C116 124 116 142 134 146 C158 152 170 132 178 118" width={2} />
       <Sparkle x={150} y={56} r={6} />
     </>
   )

@@ -9,6 +9,7 @@ import { useFeedback } from '../components/overlays'
 import { Avatar, Button, IconButton, Segmented, TagDot } from '../components/ui'
 import { useIsMobile } from '../lib/hooks'
 import { tagLabel } from '../lib/tags'
+import { setArtStyle, useArtStyle } from '../lib/artStyle'
 import { useTheme } from '../lib/theme'
 import { languageName, LANGUAGES, setTargetLanguage, targetLanguage } from '../lib/translate'
 import { TAGS } from '../lib/types'
@@ -167,6 +168,7 @@ function AccountSection() {
 
 function AppearanceSection() {
   const theme = useTheme()
+  const art = useArtStyle()
   return (
     <section className="panel">
       <div className="panel__row">
@@ -182,6 +184,19 @@ function AppearanceSection() {
         />
         <span className="muted">{theme.preference === 'system' ? `Following your device (${theme.resolved} now).` : 'Kept on this device.'}</span>
       </div>
+      <div className="panel__row">
+        <Segmented
+          label="Illustrations"
+          value={art}
+          onChange={setArtStyle}
+          options={[
+            { value: 'drawn', label: 'Drawn' },
+            { value: 'cubist', label: 'Cubist' },
+          ]}
+        />
+        <span className="muted">{art === 'cubist' ? 'Each picture can be read more than one way.' : 'People, a few shapes and a sun.'}</span>
+      </div>
+      <Illustration kind="inbox" className="art-preview" />
     </section>
   )
 }

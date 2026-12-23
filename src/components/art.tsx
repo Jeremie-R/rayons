@@ -1,11 +1,12 @@
 import { useId } from 'react'
+import { contour, hand, smooth } from '../lib/strokes'
 
 // Pieces for the illustrations: flat shapes with a printed grain, black hand-drawn lines,
 // sunbursts, sparkles, grids of little squares, and people drawn as an outline. Colours are
 // classes (art-pink, art-blue…) defined in styles/illustrations.css, so dark mode works.
 
-/** Filter ids unique to one drawing, and the <defs> that define them. */
-export function useArtFilters() {
+/** The grain filter under an id unique to one drawing, and the <defs> that hold it. */
+export function useGrain() {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const defs = (
     <defs>
@@ -15,14 +16,9 @@ export function useArtFilters() {
         <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.8 3.05" result="speckles" />
         <feComposite in="SourceGraphic" in2="speckles" operator="in" />
       </filter>
-      {/* Hand: a slight wobble so lines look drawn, not plotted. */}
-      <filter id={`${id}-hand`} x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="wobble" />
-        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
     </defs>
   )
-  return { defs, grain: `url(#${id}-grain)`, hand: `url(#${id}-hand)` }
+  return { id, defs, grain: `url(#${id}-grain)` }
 }
 
 export const LINE = 2.4
@@ -70,68 +66,136 @@ export function Dashes({ lines, className = 'art-coral' }: { lines: [number, num
   )
 }
 
-/** An arm or a leg: an outlined tube. */
-function Tube({ d }: { d: string }) {
-  return (
-    <>
-      <path d={d} className="art-tube-out" strokeWidth={11} />
-      <path d={d} className="art-tube-in" strokeWidth={6.2} />
-    </>
-  )
+/** A line drawn by hand. */
+export function Line({ d, width = LINE }: { d: string; width?: number }) {
+  return <path className="art-ink art-line" d={hand(d)} strokeWidth={width} />
 }
 
-type Pose = 'stand' | 'cheer' | 'reach' | 'hold'
-
-const STAND_BODY = 'M-13 -82 C-18 -68 -17 -54 -14 -44 C-13 -30 -13 -14 -12 0 L-3 0 C-2 -12 -1 -24 0 -32 C1 -24 2 -12 3 0 L12 0 C13 -14 13 -30 14 -44 C17 -54 18 -68 13 -82 C6 -90 -6 -90 -13 -82 Z'
-const ARMS: Record<Pose, [string, string]> = {
-  stand: ['M-12 -80 C-19 -66 -20 -54 -19 -42', 'M12 -80 C19 -66 20 -54 19 -42'],
-  cheer: ['M-11 -82 C-19 -96 -23 -110 -24 -124', 'M11 -82 C19 -96 23 -110 24 -124'],
-  reach: ['M-12 -80 C-19 -66 -20 -54 -19 -42', 'M11 -82 C21 -96 28 -110 32 -126'],
-  hold: ['M-11 -80 C-15 -66 -8 -58 2 -60', 'M11 -80 C16 -68 14 -60 8 -60'],
+/** A leaning ladder: from the feet at (x, y) up to a height, its top shifted by `lean`. */
+export function Ladder({ x, y, height, lean, width = 20, rungs = 5, stroke = LINE }: { x: number; y: number; height: number; lean: number; width?: number; rungs?: number; stroke?: number }) {
+  const rail = (left: number) => `M${left} ${y} L${left + lean} ${y - height}`
+  const steps = Array.from({ length: rungs }, (_, i) => {
+    const t = 0.14 + (i * 0.76) / rungs
+    return `M${x + lean * t} ${y - height * t} L${x + width + lean * t} ${y - height * t}`
+  })
+  return <Line d={[rail(x), rail(x + width), ...steps].join(' ')} width={stroke} />
 }
 
-/** Someone standing, drawn as an outline. Feet at (x, y); about 112 tall at scale 1. */
-export function Standing({ x, y, scale = 1, pose = 'stand', flip = false, hand }: { x: number; y: number; scale?: number; pose?: Pose; flip?: boolean; hand: string }) {
-  const [left, right] = ARMS[pose]
-  const inFront = pose === 'hold'
+// People: each a few contours drawn through hand-placed points, back to front. An arm flows out
+// of its shoulder and stops there, so no line crosses the body. Hair and shoes are solid.
+
+interface FigureProps {
+  x: number
+  y: number
+  scale: number
+  stroke?: number
+}
+
+function Figure({ x, y, scale, stroke = LINE, children }: FigureProps & { children: React.ReactNode }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`} filter={hand}>
-      {!inFront && (
-        <>
-          <Tube d={left} />
-          <Tube d={right} />
-        </>
-      )}
-      <path className="art-drawn" d={STAND_BODY} strokeWidth={LINE} />
-      {inFront && (
-        <>
-          <Tube d={left} />
-          <Tube d={right} />
-        </>
-      )}
-      <circle className="art-drawn" cx={0} cy={-101} r={10} strokeWidth={LINE} />
+    <g className="art-person" transform={`translate(${x} ${y}) scale(${scale})`} strokeWidth={stroke / scale}>
+      {children}
     </g>
   )
 }
 
-const SIT_BODY = 'M-8 2 C-16 -20 -16 -46 -8 -60 C-2 -68 10 -66 14 -58 C16 -42 12 -24 10 -12 C22 -14 34 -14 42 -10 C48 -8 48 0 44 4 C44 16 46 28 48 36 C54 38 54 42 48 42 L36 42 C36 30 34 16 34 6 C20 6 4 6 -8 2 Z'
+const READER = {
+  farArm: contour([[26, -112], [44, -98], [70, -100]], [[70, -86], [44, -82], [28, -92]]),
+  farLeg: contour([[62, -34], [88, -26], [98, 6], [99, 46], [100, 82]], [[78, 82], [76, 44], [70, 8], [54, -8]]),
+  farShoe: smooth([[77, 83, 'c'], [101, 82, 'c'], [112, 89], [124, 95], [125, 102, 'c'], [77, 102, 'c']], true),
+  // Chest, back, seat and the crossed leg in one line.
+  body: contour(
+    [[38, -58], [37, -82], [33, -106], [21, -124], [3, -127], [-14, -114], [-27, -86], [-33, -50], [-32, -18], [-17, 2], [14, 2], [50, -11], [82, -22], [98, -4], [112, 27]],
+    [[131, 19], [121, -14], [109, -44], [88, -61], [46, -60], [8, -46]],
+  ),
+  nearShoe: smooth([[111, 27, 'c'], [131, 18, 'c'], [144, 20], [158, 24], [159, 31, 'c'], [116, 44, 'c']], true),
+  letter: 'M70 -146 L116 -134 L103 -86 L57 -98 Z',
+  writing: 'M79 -131 L104 -124.5 M76 -120 L101 -113.5 M73 -109 L88 -105',
+  nearArm: smooth([[-12, -102], [-7, -76], [10, -58], [34, -62], [58, -78], [68, -87], [70, -97], [63, -102], [54, -94], [36, -85], [23, -86], [17, -104]]),
+  neck: contour([[-3, -124], [0, -138], [2, -150]], [[24, -141], [21, -132], [22, -121]]),
+  face: smooth([[26, -184], [38, -176], [41, -166], [47, -156, 'c'], [41, -152], [39, -142], [30, -135], [19, -137], [12, -146]]),
+  hair: smooth([[40, -178, 'c'], [30, -194], [10, -196], [-8, -184], [-13, -164], [-7, -150], [4, -146, 'c'], [8, -154], [14, -164], [26, -170]], true),
+}
 
-/** Someone sitting on a ledge at (x, y), facing right. `with` decides the arms. */
-export function Sitting({ x, y, scale = 1, arms = 'read', flip = false, hand }: { x: number; y: number; scale?: number; arms?: 'read' | 'reach' | 'rest'; flip?: boolean; hand: string }) {
-  const tubes =
-    arms === 'reach'
-      ? ['M-2 -58 C2 -40 18 -28 32 -18', 'M8 -60 C16 -76 24 -90 28 -106']
-      : arms === 'rest'
-        ? ['M-2 -58 C1 -40 14 -28 30 -16', 'M8 -58 C14 -42 26 -28 38 -16']
-        : ['M-2 -58 C2 -44 14 -38 26 -40', 'M8 -58 C16 -50 24 -46 32 -44']
+/** Someone sitting with their legs crossed, reading a letter. Seated at (x, y), facing right. */
+export function Reader(place: FigureProps) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`} filter={hand}>
-      {arms === 'reach' && <Tube d={tubes[1]} />}
-      <path className="art-drawn" d={SIT_BODY} strokeWidth={LINE} />
-      <Tube d={tubes[0]} />
-      {arms !== 'reach' && <Tube d={tubes[1]} />}
-      {arms === 'read' && <rect className="art-drawn" x={24} y={-62} width={24} height={18} rx={2} strokeWidth={LINE} transform="rotate(-16 36 -53)" />}
-      <circle className="art-drawn" cx={4} cy={-77} r={9.5} strokeWidth={LINE} />
-    </g>
+    <Figure {...place}>
+      <path className="art-drawn" d={READER.farArm} />
+      <path className="art-drawn" d={READER.farLeg} />
+      <path className="art-hair" d={READER.farShoe} />
+      <path className="art-drawn" d={READER.body} />
+      <path className="art-hair" d={READER.nearShoe} />
+      <path className="art-drawn" d={READER.letter} />
+      <path className="art-ink art-line" d={READER.writing} />
+      <path className="art-drawn" d={READER.nearArm} />
+      <path className="art-drawn" d={READER.neck} />
+      <path className="art-paper" d={`${READER.face} L4 -150 L4 -176 Z`} />
+      <path className="art-ink art-line" d={READER.face} />
+      <path className="art-hair" d={READER.hair} />
+      <circle className="art-hair" cx={-15} cy={-191} r={11} />
+    </Figure>
+  )
+}
+
+const CHEERER = {
+  shoes: [
+    smooth([[-34, -12, 'c'], [-11, -12, 'c'], [-11, 0, 'c'], [-42, 0, 'c'], [-42, -5]], true),
+    smooth([[14, -13, 'c'], [37, -13, 'c'], [46, -5], [46, 0, 'c'], [14, 0, 'c']], true),
+  ],
+  legs: smooth([[-23, -108], [-29, -70], [-36, -12, 'c'], [-9, -11, 'c'], [-3, -44], [2, -72, 'c'], [6, -44], [12, -12, 'c'], [38, -14, 'c'], [31, -66], [24, -108]]),
+  neck: 'M-8 -196 C-8 -186 -9 -184 -13 -180 L13 -180 C9 -184 8 -186 8 -196',
+  top: smooth(
+    [[-24, -98, 'c'], [-25, -128], [-29, -152], [-44, -176], [-54, -206], [-51, -238], [-47, -252], [-39, -253], [-37, -240], [-38, -208], [-27, -189], [-9, -181], [9, -181], [26, -189], [36, -208], [36, -240], [38, -254], [46, -254], [50, -240], [53, -206], [44, -177], [30, -152], [26, -128], [26, -98, 'c'], [0, -94]],
+    true,
+  ),
+  head: smooth([[-17, -207], [-13, -223], [2, -230], [16, -223], [19, -207], [14, -193], [2, -187], [-12, -193]], true),
+}
+
+/** Someone seen from behind with their arms up. Feet at (x, y). */
+export function Cheerer(place: FigureProps) {
+  return (
+    <Figure {...place}>
+      <path className="art-hair" d={CHEERER.shoes.join(' ')} />
+      <path className="art-drawn" d={CHEERER.legs} />
+      <path className="art-drawn" d={CHEERER.neck} />
+      <path className="art-drawn" d={CHEERER.top} />
+      <path className="art-hair" d={CHEERER.head} />
+    </Figure>
+  )
+}
+
+const CARRIER = {
+  shoes: [
+    smooth([[-56, -30, 'c'], [-38, -15, 'c'], [-36, -2], [-42, 2, 'c'], [-60, -18]], true),
+    smooth([[19, -12, 'c'], [43, -13, 'c'], [54, -6], [60, 0, 'c'], [19, 0, 'c']], true),
+  ],
+  frontLeg: smooth([[14, -104], [30, -76], [38, -50], [42, -12, 'c'], [20, -11, 'c'], [14, -44], [-2, -74]]),
+  backLeg: smooth([[-18, -108], [-21, -78], [-30, -54], [-56, -28, 'c'], [-38, -13, 'c'], [-10, -42], [8, -74], [20, -104]]),
+  neck: contour([[-9, -178], [-10, -188], [-8, -198]], [[10, -190], [9, -178]]),
+  body: smooth([[21, -98, 'c'], [24, -130], [18, -163], [5, -179], [-9, -179], [-22, -163], [-26, -130], [-20, -98, 'c'], [0, -94]], true),
+  box: 'M20 -170 L68 -178 L76 -130 L28 -122 Z',
+  tape: 'M43 -174 L47 -150 L55 -152',
+  arm: smooth([[-18, -156], [-20, -128], [-9, -107], [12, -105], [36, -111], [48, -118], [45, -126], [32, -124], [10, -122], [2, -134], [4, -156]]),
+  face: smooth([[10, -228], [22, -220], [25, -211], [31, -202, 'c'], [25, -198], [23, -189], [13, -184], [3, -186], [-3, -195]]),
+  hair: smooth([[25, -220, 'c'], [17, -236], [0, -238], [-14, -228], [-17, -210], [-12, -197], [-4, -192, 'c'], [-3, -203], [2, -211], [10, -217]], true),
+}
+
+/** Someone walking to the right with a box. Feet at (x, y). */
+export function Carrier(place: FigureProps) {
+  return (
+    <Figure {...place}>
+      <path className="art-hair" d={CARRIER.shoes.join(' ')} />
+      <path className="art-drawn" d={CARRIER.frontLeg} />
+      <path className="art-drawn" d={CARRIER.backLeg} />
+      <path className="art-drawn" d={CARRIER.neck} />
+      <path className="art-drawn" d={CARRIER.body} />
+      <path className="art-drawn" d={CARRIER.box} />
+      <path className="art-ink art-line" d={CARRIER.tape} />
+      <path className="art-drawn" d={CARRIER.arm} />
+      <path className="art-paper" d={`${CARRIER.face} L-10 -200 L-8 -222 Z`} />
+      <path className="art-ink art-line" d={CARRIER.face} />
+      <path className="art-hair" d={CARRIER.hair} />
+    </Figure>
   )
 }

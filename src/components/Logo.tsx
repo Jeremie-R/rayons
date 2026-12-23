@@ -1,4 +1,5 @@
-import { useArtFilters } from './art'
+import { hand } from '../lib/strokes'
+import { useGrain } from './art'
 
 // The Rayons mark: a hand-drawn R over a pink sun and a cobalt arch, with two rays ("rayons").
 // Same drawing as public/icons/favicon.svg and app-icon.svg; here the shapes get the printed
@@ -12,7 +13,7 @@ export const LOGO_SHAPES = {
 }
 
 export function Logo({ size = 40, textured = size >= 48 }: { size?: number; textured?: boolean }) {
-  const { defs, grain, hand } = useArtFilters()
+  const { defs, grain } = useGrain()
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="logo illustration">
       {textured && defs}
@@ -20,10 +21,10 @@ export function Logo({ size = 40, textured = size >= 48 }: { size?: number; text
         <path className="art-blue" d={LOGO_SHAPES.arch} />
         <circle className="art-pink" {...LOGO_SHAPES.sun} />
       </g>
-      <g filter={textured ? hand : undefined}>
-        <path className="art-coral art-line" d={LOGO_SHAPES.rays} strokeWidth={3} />
+      <g>
+        <path className="art-coral art-line" d={textured ? hand(LOGO_SHAPES.rays) : LOGO_SHAPES.rays} strokeWidth={3} />
         {/* Always dark: it sits on the pink in both themes. */}
-        <path className="art-line" d={LOGO_SHAPES.r} strokeWidth={4.6} style={{ color: '#17161a' }} />
+        <path className="art-line" d={textured ? hand(LOGO_SHAPES.r) : LOGO_SHAPES.r} strokeWidth={4.6} style={{ color: '#17161a' }} />
       </g>
     </svg>
   )

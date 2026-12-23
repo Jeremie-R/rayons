@@ -1,7 +1,7 @@
 /*
- * Exploration (branch explore/warm-ui): the app stays white and clean; a few illustrations
- * pop up where a screen is empty and on events. Flat grainy shapes in pink, cobalt,
- * periwinkle and coral, with black hand-drawn lines. Colours here only.
+ * The app stays white and clean; a few illustrations pop up where a screen is empty and on
+ * events. Flat grainy shapes in pink, cobalt, periwinkle and coral, with black hand-drawn
+ * lines. Colours here only.
  */
 
 :root {
@@ -28,6 +28,30 @@
 .art-coral { color: var(--art-coral); }
 .art-ink { color: var(--art-ink); }
 .art-paper { color: var(--art-paper); }
+.art-hair { color: var(--art-hair); }
+.art-dark { color: var(--art-dark); }
+
+/* People keep light faces and dark lines in both themes; at night their hair and shoes turn blue. */
+.art-person {
+  --art-ink: #17161a;
+  --art-paper: #ffffff;
+  --art-hair: #17161a;
+}
+
+:root[data-theme='dark'] .art-person {
+  --art-hair: #5262ff;
+}
+
+/* The same for the cubist pictures, whose dark planes turn slate at night. */
+.art-planes {
+  --art-ink: #17161a;
+  --art-paper: #ffffff;
+  --art-dark: #17161a;
+}
+
+:root[data-theme='dark'] .art-planes {
+  --art-dark: #5d5f78;
+}
 
 .illustration [class*='art-'],
 .event-art [class*='art-'] {
@@ -51,25 +75,6 @@
   stroke-linejoin: round;
 }
 
-.illustration .art-tube-out,
-.event-art .art-tube-out,
-.illustration .art-tube-in,
-.event-art .art-tube-in {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.illustration .art-tube-out,
-.event-art .art-tube-out {
-  stroke: var(--art-ink);
-}
-
-.illustration .art-tube-in,
-.event-art .art-tube-in {
-  stroke: var(--art-paper);
-}
-
 .illustration {
   display: block;
   overflow: visible;
@@ -83,6 +88,13 @@
   width: min(320px, 76%);
   height: auto;
   margin-bottom: 20px;
+}
+
+/* Settings → Appearance: what the chosen illustrations look like. */
+.art-preview {
+  width: min(320px, 100%);
+  height: auto;
+  margin-top: 8px;
 }
 
 /* The empty bottom of the mail and project lists. */
