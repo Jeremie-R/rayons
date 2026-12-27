@@ -96,6 +96,36 @@ export function layoutBanners(events: CalendarEvent[], days: Date[]): Banner[] {
   return result
 }
 
+/** How many events a day of the month shows before "+N". */
+export const MONTH_ROWS = 3
+
+export interface MonthDay {
+  day: Date
+  /** What each row holds on this day: a timed event, a bar passing through, or nothing. */
+  rows: (CalendarEvent | 'bar' | null)[]
+  /** Events that found no row. */
+  hidden: number
+  total: number
+}
+
+/**
+ * One week of the month: all-day events as bars across their days, as in the week view, and each
+ * day's timed events in the rows the bars leave free.
+ */
+export function layoutMonthWeek(events: CalendarEvent[], days: Date[]): { bars: Banner[]; days: MonthDay[] } {
+  const banners = layoutBanners(events, days)
+  return {
+    bars: banners.filter((banner) => banner.row < MONTH_ROWS),
+    days: days.map((day, column) => {
+      const here = banners.filter((banner) => banner.from <= column && banner.to >= column)
+      const timed = eventsOnDay(events, day).filter((event) => !isBanner(event))
+      const total = here.length + timed.length
+      const rows = Array.from({ length: MONTH_ROWS }, (_, row) => (here.some((banner) => banner.row === row) ? ('bar' as const) : (timed.shift() ?? null)))
+      return { day, rows, total, hidden: timed.length + here.filter((banner) => banner.row >= MONTH_ROWS).length }
+    }),
+  }
+}
+
 /** Events touching a given day, all-day ones first. */
 export function eventsOnDay(events: CalendarEvent[], day: Date) {
   const start = startOfDay(day).getTime()

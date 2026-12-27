@@ -36,6 +36,9 @@ interface GEvent {
   organizer?: { self?: boolean }
   guestsCanModify?: boolean
   colorId?: string
+  recurringEventId?: string
+  eventType?: 'default' | 'birthday' | 'fromGmail' | 'focusTime' | 'outOfOffice' | 'workingLocation'
+  birthdayProperties?: { contact?: string; type?: string }
   extendedProperties?: { private?: Record<string, string> }
 }
 
@@ -69,6 +72,12 @@ function toEvent(calendar: CalendarInfo, event: GEvent): CalendarEvent {
     art: props.rayonsArt || null,
     link: event.htmlLink,
     canEdit: calendar.canEdit && (!event.organizer || !!event.organizer.self || !!event.guestsCanModify),
+    ...(event.eventType === 'birthday' && {
+      birthday: {
+        seriesId: `${calendar.id}|${event.recurringEventId ?? event.id}`,
+        contactLink: event.birthdayProperties?.contact?.replace(/^people\//, 'https://contacts.google.com/person/'),
+      },
+    }),
   }
 }
 
@@ -153,9 +162,14 @@ export async function getEvent(google: Google, id: string) {
 export async function updateEvent(google: Google, id: string, patch: Partial<EventDraft>, timeZone?: string) {
   const { calendarId, eventId } = splitId(id)
   const calendar = await calendarInfo(google, calendarId)
-  const updated = await google.request<GEvent>(`${CALENDAR}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(body(patch, timeZone)),
+  const send = (fields: Record<string, unknown>) =>
+    google.request<GEvent>(`${CALENDAR}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, { method: 'PATCH', body: JSON.stringify(fields) })
+  const { extendedProperties, ...own } = body(patch, timeZone)
+  const updated = await send({ ...own, ...(extendedProperties ? { extendedProperties } : {}) }).catch((error) => {
+    // Birthdays take a colour but none of our properties: send the colour alone.
+    const colourOnly = Object.keys(patch).length === 1 && patch.tag !== undefined
+    if (colourOnly && error instanceof HttpError && (error.code === 'special_event' || error.code === 'google_error')) return send(own)
+    throw error
   })
   return toEvent(calendar, updated)
 }

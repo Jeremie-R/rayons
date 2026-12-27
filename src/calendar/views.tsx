@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { withShortLinks } from '../lib/links'
 import { addDays, dateKey, formatLongDay, formatMonthYear, formatTime, formatWeekday, isSameDay, minutesIntoDay, parseDate, startOfMonth, startOfWeek } from '../lib/dates'
 import type { CalendarEvent, EventDraft, Project } from '../lib/types'
-import { eventRange, eventsOnDay, HOUR_HEIGHT, isBanner, layoutBanners, layoutDay } from './layout'
+import { eventRange, eventsOnDay, HOUR_HEIGHT, isBanner, layoutBanners, layoutDay, layoutMonthWeek, type Banner } from './layout'
 
 interface ViewProps {
   events: CalendarEvent[]
@@ -348,68 +348,102 @@ export function TimeGrid({ days, events, onOpen, onCreate, ghost, onStep }: View
 // Month
 
 /**
+ * Weeks of seven days. An event over several days is one bar across them, laid over the cells.
  * `compact` (phones): a day is one target that opens it. Its events are too small to tap one by
  * one (a sliver of a 53px-wide cell), so they only show what's there.
  */
 export function MonthGrid({ cursor, events, onOpen, onCreate, onDay, compact }: ViewProps & { cursor: Date; onDay: (day: Date) => void; compact?: boolean }) {
   const now = useNow()
   const first = startOfWeek(startOfMonth(cursor))
-  const days = Array.from({ length: 42 }, (_, i) => addDays(first, i))
+  const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(first, w * 7 + i)))
+  const barProps = (bar: Banner) => ({
+    className: `month-event is-banner ${bar.continuesBefore ? 'continues-before' : ''} ${bar.continuesAfter ? 'continues-after' : ''}`,
+    'data-tag': tagOf(bar.event),
+    style: { gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.row + 1 },
+  })
   return (
     <div className={`month-grid ${compact ? 'month-grid--compact' : ''}`}>
-      {days.slice(0, 7).map((day) => (
-        <span key={`h${day.getDay()}`} className="month-grid__weekday">
-          {formatWeekday(day)}
-        </span>
-      ))}
-      {days.map((day) => {
-        const list = eventsOnDay(events, day)
-        const visible = list.slice(0, 3)
-        const classes = `month-cell ${day.getMonth() !== cursor.getMonth() ? 'is-outside' : ''} ${isSameDay(day, now) ? 'is-today' : ''}`
-        if (compact) {
-          return (
-            <button
-              key={day.toISOString()}
-              type="button"
-              className={classes}
-              onClick={() => onDay(day)}
-              aria-label={`${formatLongDay(day)}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}
-            >
-              <span className="month-cell__date">{day.getDate()}</span>
-              {visible.map((event) => (
-                <span key={event.id} className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)}>
-                  <span className="month-event__title">{event.title}</span>
-                </span>
-              ))}
-              {list.length > 3 && <span className="month-cell__more">+{list.length - 3}</span>}
-            </button>
-          )
-        }
+      <div className="month-grid__head">
+        {weeks[0].map((day) => (
+          <span key={day.getDay()} className="month-grid__weekday">
+            {formatWeekday(day)}
+          </span>
+        ))}
+      </div>
+      {weeks.map((week) => {
+        const { bars, days } = layoutMonthWeek(events, week)
         return (
-          <div
-            key={day.toISOString()}
-            className={classes}
-            onClick={(e) => {
-              if (e.target !== e.currentTarget) return
-              const at = new Date(day)
-              at.setHours(9)
-              onCreate(at, false, rectOf(e))
-            }}
-          >
-            <button type="button" className="month-cell__date" onClick={() => onDay(day)} aria-label={formatLongDay(day)}>
-              {day.getDate()}
-            </button>
-            {visible.map((event) => (
-              <button key={event.id} type="button" className={`month-event ${isBanner(event) ? 'is-banner' : ''}`} data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
-                {!isBanner(event) && <span className="month-event__time">{formatTime(parseDate(event.start))}</span>}
-                <span className="month-event__title">{event.title}</span>
-              </button>
-            ))}
-            {list.length > 3 && (
-              <button type="button" className="month-cell__more" onClick={() => onDay(day)}>
-                +{list.length - 3} more
-              </button>
-            )}
+          <div key={week[0].toISOString()} className="month-week">
+            {days.map(({ day, rows, hidden, total }) => {
+              const classes = `month-cell ${day.getMonth() !== cursor.getMonth() ? 'is-outside' : ''} ${isSameDay(day, now) ? 'is-today' : ''}`
+              if (compact) {
+                return (
+                  <button
+                    key={day.toISOString()}
+                    type="button"
+                    className={classes}
+                    onClick={() => onDay(day)}
+                    aria-label={`${formatLongDay(day)}${total ? `, ${total} event${total > 1 ? 's' : ''}` : ''}`}
+                  >
+                    <span className="month-cell__date">{day.getDate()}</span>
+                    {rows.map((event, row) =>
+                      event && event !== 'bar' ? (
+                        <span key={event.id} className="month-event" data-tag={tagOf(event)}>
+                          <span className="month-event__title">{event.title}</span>
+                        </span>
+                      ) : (
+                        <span key={row} className="month-cell__row" />
+                      ),
+                    )}
+                    {hidden > 0 && <span className="month-cell__more">+{hidden}</span>}
+                  </button>
+                )
+              }
+              return (
+                <div
+                  key={day.toISOString()}
+                  className={classes}
+                  onClick={(e) => {
+                    if (e.target !== e.currentTarget) return
+                    const at = new Date(day)
+                    at.setHours(9)
+                    onCreate(at, false, rectOf(e))
+                  }}
+                >
+                  <button type="button" className="month-cell__date" onClick={() => onDay(day)} aria-label={formatLongDay(day)}>
+                    {day.getDate()}
+                  </button>
+                  {rows.map((event, row) =>
+                    event && event !== 'bar' ? (
+                      <button key={event.id} type="button" className="month-event" data-tag={tagOf(event)} onClick={(e) => onOpen(event, rectOf(e))}>
+                        <span className="month-event__time">{formatTime(parseDate(event.start))}</span>
+                        <span className="month-event__title">{event.title}</span>
+                      </button>
+                    ) : (
+                      <span key={row} className="month-cell__row" />
+                    ),
+                  )}
+                  {hidden > 0 && (
+                    <button type="button" className="month-cell__more" onClick={() => onDay(day)}>
+                      +{hidden} more
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+            <div className="month-week__bars" aria-hidden={compact || undefined}>
+              {bars.map((bar) =>
+                compact ? (
+                  <span key={bar.event.id} {...barProps(bar)}>
+                    <span className="month-event__title">{bar.event.title}</span>
+                  </span>
+                ) : (
+                  <button key={bar.event.id} type="button" {...barProps(bar)} onClick={(e) => onOpen(bar.event, rectOf(e))} data-tooltip={bar.event.title} data-tooltip-truncated="">
+                    <span className="month-event__title">{bar.event.title}</span>
+                  </button>
+                ),
+              )}
+            </div>
           </div>
         )
       })}

@@ -123,6 +123,16 @@ export interface CalendarEvent {
   canEdit: boolean
   /** Its picture: a theme picked by hand, 'none', or null to choose from the title. */
   art?: string | null
+  /**
+   * A birthday or other yearly date. Google keeps these apart from ordinary events: only the
+   * colour can change here, and they are removed as a whole series, never one year.
+   */
+  birthday?: {
+    /** The yearly series, as an event id. */
+    seriesId: string
+    /** Its contact's page in Google Contacts, where the date itself is kept. */
+    contactLink?: string
+  }
 }
 
 export type EventDraft = Pick<CalendarEvent, 'title' | 'start' | 'end' | 'allDay' | 'location' | 'description' | 'tag' | 'projectId' | 'threadId' | 'art'> & {

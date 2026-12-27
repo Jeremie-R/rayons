@@ -342,9 +342,60 @@
 
 .month-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: 32px repeat(6, minmax(0, 1fr));
   overflow: auto;
+  /* Cells and the bars laid over them share these, so their rows line up. */
+  --month-pad: 4px;
+  --month-inset: 6px;
+  --month-date: 28px;
+  --month-row: 24px;
+}
+
+.month-grid__head,
+.month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.month-week {
+  position: relative;
+}
+
+/* All-day events, across their days. Clicks between them reach the cells. */
+.month-week__bars {
+  position: absolute;
+  inset: calc(var(--month-pad) + var(--month-date) + 2px) 0 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: var(--month-row);
+  align-content: start;
+  row-gap: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.month-week__bars .month-event {
+  margin: 0 calc(var(--month-inset) + 1px) 0 var(--month-inset);
+  pointer-events: auto;
+}
+
+/* Carrying on from the week before, or into the next: open at that edge. */
+.month-week__bars .month-event.continues-before {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.month-week__bars .month-event.continues-after {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* A row left free for a bar, or empty. */
+.month-cell__row {
+  flex: 0 0 var(--month-row);
+  pointer-events: none;
 }
 
 .month-grid__weekday {
@@ -358,11 +409,12 @@
 }
 
 .month-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-height: 96px;
-  padding: 4px 6px;
+  padding: var(--month-pad) var(--month-inset);
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   overflow: hidden;
@@ -383,8 +435,9 @@
 
 .month-cell__date {
   align-self: flex-start;
+  flex-shrink: 0;
   min-width: 28px;
-  height: 28px;
+  height: var(--month-date);
   padding: 0 6px;
   border-radius: var(--radius-pill);
   font-weight: var(--weight-medium);
@@ -403,7 +456,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 24px;
+  flex-shrink: 0;
+  height: var(--month-row);
   padding: 0 6px;
   border-radius: var(--radius-xs);
   font-size: var(--text-md);
@@ -446,8 +500,14 @@
   text-overflow: ellipsis;
 }
 
+/* Beside the date, where a short row can't cut it off. */
 .month-cell__more {
-  align-self: flex-start;
+  position: absolute;
+  top: var(--month-pad);
+  right: var(--month-inset);
+  display: flex;
+  align-items: center;
+  height: var(--month-date);
   padding: 0 6px;
   font-size: var(--text-sm);
   color: var(--ink-muted);
@@ -698,17 +758,18 @@
 
   .month-grid {
     grid-template-rows: 28px repeat(6, minmax(64px, 1fr));
+    --month-pad: 2px;
+    --month-inset: 2px;
+    --month-row: 18px;
   }
 
   .month-cell {
     min-height: 64px;
-    padding: 2px;
   }
 
   .month-event {
     font-size: 11px;
     padding: 0 3px;
-    min-height: 18px;
     gap: 3px;
   }
 

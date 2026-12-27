@@ -211,6 +211,11 @@ export function createDemoData(now = new Date()): DemoData {
     return { id: `primary|${id}`, calendarId: 'primary', title, ...when, location, description, tag, projectId, threadId, canEdit: true }
   }
 
+  const birthday = (title: string, when: Pick<CalendarEvent, 'start' | 'end' | 'allDay'>): CalendarEvent => {
+    const made = event(title, when, null, null)
+    return { ...made, birthday: { seriesId: made.id } }
+  }
+
   const events: CalendarEvent[] = [
     event('Rent due', allDay(0), 'pink', 'p-house'),
     event('UX Nordic conference', allDay(1, 2), 'mint', 'p-ux', 'Slagthuset, Malmö'),
@@ -220,6 +225,7 @@ export function createDemoData(now = new Date()): DemoData {
     event('UX crit session', timed(3, [14, 0], [17, 0]), 'mint', 'p-ux', 'Design school, room 3.14'),
     event('Furniture delivery', timed(4, [8, 30], [13, 30]), 'coral', 'p-house', 'Home'),
     { ...event('Climbing', timed(4, [15, 30], [17, 0]), null, null, 'Boulder Hall'), tag: 'red' },
+    birthday("Sofia's birthday", allDay(5)),
     event("Sofia's birthday dinner", timed(5, [19, 0], [23, 0]), 'blue', null, 'Sofia and Jonas, Möllevången', '', 't13'),
     event('Sofa delivery', timed(8, [10, 0], [12, 0]), 'coral', 'p-house', 'Home'),
     event('Flight to Lisbon', timed(10, [7, 5], [10, 40]), 'blue', 'p-lisbon', 'Malmö Airport'),

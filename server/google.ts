@@ -178,6 +178,9 @@ export function googleClient(account: GoogleAccount) {
       if (response.status === 403 && /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions/.test(text)) {
         throw new HttpError(403, 'needs_scope', 'Rayons needs one more permission from Google for this.')
       }
+      if (reason === 'eventTypeRestriction') {
+        throw new HttpError(409, 'special_event', 'Google does not let other apps do that to this kind of event. Open it in Google Calendar instead.')
+      }
       if (response.status === 403) throw new HttpError(403, 'google_forbidden', `Google did not allow that${reason ? ` (${reason})` : ''}. You may need to sign in again to grant access.`)
       throw new HttpError(502, 'google_error', `Google did not accept that${reason ? ` (${reason})` : ''}. Please try again.`)
     }

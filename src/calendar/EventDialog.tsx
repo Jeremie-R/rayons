@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { ClockIcon, CloseIcon, EditIcon, FolderIcon, LinkIcon, LocationIcon, MailIcon, NotesIcon, TrashIcon } from '../components/icons'
+import { ClockIcon, CloseIcon, ContactsIcon, EditIcon, FolderIcon, LinkIcon, LocationIcon, MailIcon, NotesIcon, TrashIcon } from '../components/icons'
 import { DateField, Select, TimeField } from '../components/fields'
 import { useConfirm, useFeedback } from '../components/overlays'
 import { Dialog } from '../components/overlays'
@@ -184,7 +184,6 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
   const { data: thread } = useQuery(event.threadId ? keys.thread(event.threadId) : null, () => backend.getThread(event.threadId!))
   const project = projects?.find((p) => p.id === event.projectId)
 
-  // A colour applies at once, without going through Edit.
   // A colour applies at once, without going through Edit. In a project it's the project's
   // colour, so changing it changes the project's (asking first when that reaches further).
   const recolour = async (tag: Tag) => {
@@ -193,7 +192,9 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
     if (project && plan.kind !== 'plain' && plan.ask && !(await askFirst(question(plan, project, 'This event', event.tag)))) return
     onChanged({ ...event, tag })
     try {
-      onChanged(await backend.updateEvent(event.id, { tag }))
+      // A birthday is coloured as a series; what comes back is its first year, so keep this one.
+      if (event.birthday) await backend.updateEvent(event.birthday.seriesId, { tag })
+      else onChanged(await backend.updateEvent(event.id, { tag }))
       if (project && plan.kind === 'project') {
         await backend.setProjectTag(project.id, tag)
         invalidate(keys.threads, 'thread:')
@@ -206,9 +207,16 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
   }
 
   const remove = async () => {
-    if (!confirm(`Delete "${event.title}"? It will be removed from Google Calendar too.`)) return
+    if (event.birthday) {
+      const ok = await askFirst({
+        title: `Remove “${event.title}”?`,
+        body: `It goes from your calendar for every year, in Google Calendar too.${event.birthday.contactLink ? ' The contact keeps the date in Google Contacts.' : ''}`,
+        confirm: 'Remove every year',
+      })
+      if (!ok) return
+    } else if (!confirm(`Delete "${event.title}"? It will be removed from Google Calendar too.`)) return
     try {
-      await backend.deleteEvent(event.id)
+      await backend.deleteEvent(event.birthday?.seriesId ?? event.id)
       invalidate(keys.events, keys.projects)
       notify('Event deleted')
       onClose()
@@ -221,7 +229,7 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
     <div
       className="event-view"
       onKeyDown={(e) => {
-        if (e.key === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === 'e' && !event.birthday && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault()
           onEdit()
         }
@@ -277,6 +285,7 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
         </div>
       )}
       <ColourSwatches value={event.tag} onChange={(tag) => void recolour(tag)} />
+      {event.birthday && <p className="muted note">{event.birthday.contactLink ? 'Every year, from Google Contacts. Change the name or date there.' : 'Every year. Change the name or date in Google Calendar.'}</p>}
       <div className="form__actions">
         {event.canEdit && <IconButton icon={TrashIcon} label="Delete event" size={16} onClick={remove} />}
         {event.link && (
@@ -286,9 +295,17 @@ function EventView({ event, onChanged, onEdit, onClose }: { event: CalendarEvent
           </a>
         )}
         <span className="form__spacer" />
-        <Button variant="accent" icon={EditIcon} shortcut="e" onClick={onEdit}>
-          Edit
-        </Button>
+        {!event.birthday && (
+          <Button variant="accent" icon={EditIcon} shortcut="e" onClick={onEdit}>
+            Edit
+          </Button>
+        )}
+        {event.birthday?.contactLink && (
+          <a className="button button--ghost button--sm" href={event.birthday.contactLink} target="_blank" rel="noopener noreferrer">
+            <ContactsIcon size={16} />
+            Contact
+          </a>
+        )}
       </div>
     </div>
   )
