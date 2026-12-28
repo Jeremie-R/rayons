@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RetryIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import { useBackend } from '../data/store'
+import { htmlToText } from '../lib/html'
 import { briefEngine, briefStatus, lastBrief, prepareBrief, readAnswer, saveBrief, savedBrief, writeBrief, type BriefStatus } from '../lib/brief'
 import { addDays, formatTime, formatWeekday, isSameDay, parseDate, startOfDay } from '../lib/dates'
 import { withShortLinks } from '../lib/links'
@@ -57,7 +58,7 @@ export function digest({ unread, kept, events, pinned }: Inputs): string[] {
   if (today.length) lines.push(`Today: ${today.slice(0, 3).map((e) => e.title || '(no title)').join(', ')}.`)
   else if (events[0]) lines.push(`Next: ${events[0].title || '(no title)'}, ${when(events[0], now).toLowerCase()}.`)
   if (kept.length) lines.push(`${kept.length} kept in the inbox to think about, the latest: “${kept[0].subject || '(no subject)'}”.`)
-  if (pinned.length) lines.push(`Pinned: ${pinned.slice(0, 3).map((n) => n.title || n.body.split('\n')[0]).join(', ')}.`)
+  if (pinned.length) lines.push(`Pinned: ${pinned.slice(0, 3).map((n) => n.title || htmlToText(n.body).split('\n')[0]).join(', ')}.`)
   return lines
 }
 
@@ -117,7 +118,7 @@ export function TopOfMind(props: Inputs & { ready: boolean }) {
       `Recent projects: ${projects.length ? projects.map((p) => `${p.name}${p.unreadCount ? ` (${p.unreadCount} new)` : ''}`).join(', ') : 'none'}.`,
       '',
       'Pinned notes:',
-      ...(pinned.length ? pinned.slice(0, room.notes).map((n) => `- ${n.title ? `${n.title}: ` : ''}${n.body.replace(/\s+/g, ' ').slice(0, room.noteText)}`) : ['- None.']),
+      ...(pinned.length ? pinned.slice(0, room.notes).map((n) => `- ${n.title ? `${n.title}: ` : ''}${htmlToText(n.body).replace(/\s+/g, ' ').slice(0, room.noteText)}`) : ['- None.']),
     ].join('\n')
   }
 

@@ -377,6 +377,7 @@ function NotesSection({ project }: { project: Project }) {
         label="Notes"
         placeholder="Anything worth remembering about this project…"
         className="notes"
+        tasks
         onChange={(value) => setNotes(value.html)}
       />
       <p className="save-state muted" aria-live="polite">

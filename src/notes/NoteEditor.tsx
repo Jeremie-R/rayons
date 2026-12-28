@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ColourIcon, FolderIcon, PinIcon, TrashIcon } from '../components/icons'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Editor } from '../components/Editor'
+import { ChecklistIcon, ColourIcon, FolderIcon, PinIcon, TrashIcon } from '../components/icons'
 import { Popover } from '../components/overlays'
+import type { RichEditorHandle } from '../components/RichEditor'
 import { ColourSwatches, ProjectPicker } from '../components/pickers'
 import { Button, IconButton } from '../components/ui'
 import { keys, useBackend, useQuery } from '../data/store'
+import { asEditorHtml } from '../lib/html'
 import type { Note, NoteDraft, Tag } from '../lib/types'
 import { useNoteActions } from './useNotes'
 
@@ -18,26 +21,25 @@ export function NoteEditor({ note, preset, onClose }: { note: Note | null; prese
   const actions = useNoteActions()
   const { data: projects } = useQuery(keys.projects, () => backend.listProjects())
   const dialog = useRef<HTMLDialogElement>(null)
-  const body = useRef<HTMLTextAreaElement>(null)
+  const body = useRef<RichEditorHandle>(null)
   const colourButton = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState<NoteDraft>(() => (note ? { title: note.title, body: note.body, tag: note.tag, projectId: note.projectId, pinned: note.pinned } : { ...EMPTY, ...preset }))
+  const [initial] = useState(() => asEditorHtml(draft.body))
   const [choosingColour, setChoosingColour] = useState(false)
   const saved = useRef({ title: note?.title ?? '', body: note?.body ?? '' })
   const closing = useRef(false)
+  // The dialog gives the focus to its first field (the title) as it opens, and the editor may load
+  // a moment later: writing starts in the text.
+  const attach = useCallback((handle: RichEditorHandle | null) => {
+    body.current = handle
+    if (handle) window.setTimeout(() => body.current === handle && handle.focus(), 30)
+  }, [])
   const project = projects?.find((p) => p.id === draft.projectId)
 
   useEffect(() => {
     const element = dialog.current
     if (element && !element.open) element.showModal()
   }, [])
-
-  // The text area grows with what's in it.
-  useLayoutEffect(() => {
-    const area = body.current
-    if (!area) return
-    area.style.height = 'auto'
-    area.style.height = `${area.scrollHeight}px`
-  }, [draft.body])
 
   // An existing note's text saves a moment after you stop typing.
   useEffect(() => {
@@ -116,21 +118,17 @@ export function NoteEditor({ note, preset, onClose }: { note: Note | null; prese
           />
           <IconButton icon={PinIcon} label={draft.pinned ? 'Unpin' : 'Pin'} active={draft.pinned} onClick={togglePin} className="note-editor__pin" />
         </div>
-        <textarea
-          ref={body}
+        {/* No pictures: they would be kept in the note's text, which has a size limit. */}
+        <Editor
+          ref={attach}
           className="note-editor__body"
+          content={initial}
           placeholder="Take a note…"
-          aria-label="Note"
-          rows={3}
-          autoFocus
-          value={draft.body}
-          onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault()
-              void close()
-            }
-          }}
+          label="Note"
+          tasks
+          pictures={false}
+          onChange={(value) => setDraft((d) => ({ ...d, body: value.html }))}
+          onSubmit={() => void close()}
         />
         {project && (
           <span className="note-editor__project">
@@ -139,6 +137,7 @@ export function NoteEditor({ note, preset, onClose }: { note: Note | null; prese
           </span>
         )}
         <div className="note-editor__bar">
+          <IconButton icon={ChecklistIcon} label="Checklist" onMouseDown={(event) => event.preventDefault()} onClick={() => body.current?.toggleTasks()} />
           <IconButton ref={colourButton} icon={ColourIcon} label="Colour" aria-expanded={choosingColour} onClick={() => setChoosingColour((open) => !open)} />
           {choosingColour && (
             <Popover anchor={colourButton.current} onClose={() => setChoosingColour(false)} label="Colour" role="dialog" className="note-colours" initialFocus='[aria-checked="true"]'>

@@ -11,6 +11,7 @@
         "@capacitor/core": "9.0.0",
         "@supabase/supabase-js": "^2.80.0",
         "@tiptap/extension-image": "3.33.1",
+        "@tiptap/extension-list": "3.33.1",
         "@tiptap/extensions": "3.33.1",
         "@tiptap/pm": "3.33.1",
         "@tiptap/react": "3.33.1",

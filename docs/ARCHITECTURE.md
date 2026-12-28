@@ -131,7 +131,9 @@ The person can let their own AI assistant read their projects and notes (Setting
   filtered by the key's owner. Responses allow any origin (keys travel in a header, not cookies).
 - `/api/assistant/openapi.json` (no key) describes it in OpenAPI 3.1 for the assistant to import.
 - Notes are stored as the editor's HTML. The API reads them as Markdown (or `format=text|html`)
-  and writes Markdown back as the same HTML (`server/markdown.ts`). A note put in a coloured
+  and asks for Markdown (`WRITE_MARKDOWN`); simple HTML is understood too. Either becomes that HTML
+  (`toEditorHtml` in `server/markdown.ts`). `src/lib/html.ts` tidies what is already stored: old
+  plain-text notes, and HTML that was saved as text. Checklists are TipTap task lists. A note put in a coloured
   project takes its colour; renaming a project also renames its Gmail label.
 - One function serves every path: `vercel.json` rewrites `/api/assistant/*` to it, and the dev
   server falls back to the nearest `api/` file up the path.

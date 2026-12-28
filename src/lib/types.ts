@@ -159,7 +159,7 @@ export interface Project {
 export interface Note {
   id: string
   title: string
-  /** Plain text; links in it show as chips. */
+  /** The editor's HTML; older notes are plain text (lib/html reads both). */
   body: string
   /** Its colour; in a project, the project's (lib/linking). */
   tag: Tag

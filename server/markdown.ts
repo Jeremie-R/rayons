@@ -4,7 +4,8 @@
 // for what the editor produces (paragraphs, headings, lists, quotes, code, links, pictures).
 
 /** Same test as src/lib/html.ts: notes written before the editor were plain text. */
-export const looksLikeHtml = (value: string) => /^\s*<(p|h[1-6]|ul|ol|blockquote|pre|hr|img|div)[\s>/]/i.test(value)
+export const looksLikeHtml = (value: string) =>
+  /^\s*<(p|h[1-6]|ul|ol|blockquote|pre|hr|img|div)[\s>/]/i.test(value) || /<\/(p|h[1-6]|ul|ol|li|blockquote|pre|div|strong|b|em|i|u|s|del|code|a)>|<br\s*\/?>/i.test(value)
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" }
 
@@ -49,6 +50,8 @@ export function htmlTo(html: string, as: 'markdown' | 'text'): string {
     if (md && !pre) out += text
   }
 
+  const box = (checked: boolean) => (md ? (checked ? '[x] ' : '[ ] ') : checked ? '☑ ' : '☐ ')
+
   const token = /<!--[\s\S]*?-->|<(\/?)([a-z][a-z0-9]*)([^>]*)>|([^<]+)/gi
   for (let match = token.exec(html); match; match = token.exec(html)) {
     const [, closing, rawTag, attrs = '', text] = match
@@ -61,7 +64,7 @@ export function htmlTo(html: string, as: 'markdown' | 'text'): string {
       const collapsed = value.replace(/\s+/g, ' ')
       if (!collapsed.trim() && atLineStart()) continue
       if (atLineStart()) out += linePrefix() + collapsed.replace(/^ /, '')
-      else out += collapsed
+      else out += /\s$/.test(out) ? collapsed.replace(/^ /, '') : collapsed
       freshItem = false
       continue
     }
@@ -71,6 +74,8 @@ export function htmlTo(html: string, as: 'markdown' | 'text'): string {
     switch (tag) {
       case 'p':
       case 'div':
+        // A checklist item's text sits in <div><p>.
+        if (tag === 'div' && lists.length) break
         if (open) {
           if (freshItem) freshItem = false
           else if (lists.length) newline()
@@ -105,8 +110,14 @@ export function htmlTo(html: string, as: 'markdown' | 'text'): string {
           const list = lists[lists.length - 1]
           const bullet = list?.ordered ? `${++list.n}. ` : '- '
           out += quotePrefix() + '   '.repeat(Math.max(lists.length - 1, 0)) + bullet
+          const checked = attribute(attrs, 'data-checked')
+          if (checked) out += box(checked === 'true')
           freshItem = true
         } else newline()
+        break
+      case 'input':
+        // A checkbox the item itself didn't say.
+        if (/checkbox/i.test(attribute(attrs, 'type')) && out.endsWith('- ')) out += box(/\schecked\b/i.test(attrs))
         break
       case 'blockquote':
         if (open) {
@@ -184,22 +195,81 @@ const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '
 
 const safeUrl = (url: string) => (/^(https?:|mailto:)/i.test(url) ? url : null)
 
-/** Bold, italics, strike, code and links inside one line. */
+/** Bold, italics, strike, code and links inside one line, as Markdown or as simple HTML tags. */
 function inline(text: string) {
-  const codes: string[] = []
-  let html = escapeHtml(text).replace(/`([^`]+)`/g, (_, code: string) => {
-    codes.push(code)
-    return `\u0000${codes.length - 1}\u0000`
-  })
-  html = html
+  // Finished pieces wait outside the text, so marks in an address or in code aren't read as style.
+  const kept: string[] = []
+  const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`
+  const link = (url: string) => {
+    const safe = safeUrl(url.replace(/&amp;/g, '&'))
+    return safe && keep(`<a href="${escapeHtml(safe)}">`)
+  }
+  const html = escapeHtml(text)
+    .replace(/`([^`]+)`/g, (_, code: string) => keep(`<code>${code}</code>`))
+    .replace(/&lt;a\s(?:(?!&gt;).)*?href=(?:&quot;|')(.*?)(?:&quot;|')(?:(?!&gt;).)*&gt;(.*?)&lt;\/a&gt;/gi, (_, url: string, label: string) => {
+      const open = link(url)
+      return open ? `${open}${label}${keep('</a>')}` : label
+    })
+    .replace(/&lt;(\/?)(strong|b|em|i|u|s|del|code|br)\s*\/?&gt;/gi, (_, slash: string, tag: string) => keep(`<${slash}${tag.toLowerCase()}>`))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label: string, url: string) => {
-      const safe = safeUrl(url.replace(/&amp;/g, '&'))
-      return safe ? `<a href="${escapeHtml(safe)}">${label}</a>` : whole
+      const open = link(url)
+      return open ? `${open}${label}${keep('</a>')}` : whole
     })
     .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a?: string, b?: string) => `<strong>${a ?? b}</strong>`)
     .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)|(^|[^_\w])_([^_\s][^_]*?)_(?!\w)/g, (_, p1?: string, a?: string, p2?: string, b?: string) => `${p1 ?? p2 ?? ''}<em>${a ?? b}</em>`)
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-  return html.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${codes[Number(i)]}</code>`)
+  return html.replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)])
+}
+
+const BLOCK = /<\/?(p|div|h[1-6]|ul|ol|li|blockquote|pre)[\s>/]/i
+
+/**
+ * What an assistant writes, as the editor's HTML: Markdown, plain text, simple HTML, or a mix.
+ * HTML keeps its known tags and safe links, nothing else; text around it is read as Markdown.
+ */
+export function toEditorHtml(value: string): string {
+  if (!BLOCK.test(value.replace(/```[\s\S]*?(```|$)|`[^`\n]*`/g, ''))) return markdownToHtml(value)
+  let out = ''
+  let loose = ''
+  let depth = 0
+  const flush = () => {
+    if (loose.trim()) out += markdownToHtml(loose.trim())
+    loose = ''
+  }
+  const source = value.replace(/<(script|style|template|iframe)\b[\s\S]*?(<\/\1\s*>|$)/gi, '')
+  const token = /```[\s\S]*?(?:```|$)|<!--[\s\S]*?-->|<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>|[^<`]+|[<`]/gi
+  for (const match of source.matchAll(token)) {
+    const [whole, slash, rawTag, attrs = ''] = match
+    if (whole.startsWith('<!--')) continue
+    if (!rawTag) {
+      if (depth) out += escapeHtml(decode(whole))
+      else loose += whole.replace(/&(amp|quot|apos|nbsp|#39);/g, (entity) => decode(entity))
+      continue
+    }
+    const tag = rawTag.toLowerCase()
+    if (/^(p|div|h[1-6]|ul|ol|li|blockquote|pre|hr)$/.test(tag)) {
+      if (!depth) flush()
+      if (tag === 'hr') out += '<hr>'
+      else if (slash) {
+        if (depth) out += `</${tag}>`
+        depth = Math.max(depth - 1, 0)
+      } else {
+        const type = attribute(attrs, 'data-type')
+        const checked = attribute(attrs, 'data-checked')
+        const start = Number(attribute(attrs, 'start'))
+        out += `<${tag}${/^task(List|Item)$/.test(type) ? ` data-type="${type}"` : ''}${/^(true|false)$/.test(checked) ? ` data-checked="${checked}"` : ''}${tag === 'ol' && start > 1 ? ` start="${start}"` : ''}>`
+        depth++
+      }
+    } else if (!depth) loose += whole
+    else if (/^(strong|b|em|i|u|s|del|code|br)$/.test(tag)) out += `<${slash}${tag}>`
+    else if (tag === 'a') {
+      const href = safeUrl(attribute(attrs, 'href'))
+      if (slash) out += '</a>'
+      else if (href) out += `<a href="${escapeHtml(href)}">`
+    } else if (tag === 'input' && /checkbox/i.test(attribute(attrs, 'type'))) out += `<input type="checkbox"${/\schecked\b/i.test(attrs) ? ' checked' : ''}>`
+  }
+  flush()
+  return out
 }
 
 /** Markdown (or plain text) as the editor's HTML. Nested lists come out flat. */
@@ -207,7 +277,7 @@ export function markdownToHtml(markdown: string): string {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
   const out: string[] = []
   let paragraph: string[] = []
-  let list: { ordered: boolean; items: string[] } | null = null
+  let list: { kind: 'ul' | 'ol' | 'tasks'; items: string[]; checked: boolean[] } | null = null
   let quote: string[] | null = null
 
   const flushParagraph = () => {
@@ -215,7 +285,11 @@ export function markdownToHtml(markdown: string): string {
     paragraph = []
   }
   const flushList = () => {
-    if (list) out.push(`<${list.ordered ? 'ol' : 'ul'}>${list.items.map((item) => `<li><p>${inline(item)}</p></li>`).join('')}</${list.ordered ? 'ol' : 'ul'}>`)
+    if (list) {
+      const { kind, items, checked } = list
+      const item = (text: string, i: number) => `<li${kind === 'tasks' ? ` data-type="taskItem" data-checked="${checked[i]}"` : ''}><p>${inline(text)}</p></li>`
+      out.push(`<${kind === 'ol' ? 'ol' : kind === 'ul' ? 'ul' : 'ul data-type="taskList"'}>${items.map(item).join('')}</${kind === 'ol' ? 'ol' : 'ul'}>`)
+    }
     list = null
   }
   const flushQuote = () => {
@@ -264,12 +338,15 @@ export function markdownToHtml(markdown: string): string {
       out.push('<hr>')
       continue
     }
-    const item = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/.exec(line)
+    const task = /^\s*(?:[-*+]\s+)?\[([ xX])\]\s+(.*)$/.exec(line)
+    const item = task ?? /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/.exec(line)
     if (item) {
       flushParagraph()
-      const ordered = !item[1]
-      if (list && list.ordered !== ordered) flushList()
-      ;(list ??= { ordered, items: [] }).items.push(item[3])
+      const kind = task ? 'tasks' : item[1] ? 'ul' : 'ol'
+      if (list && list.kind !== kind) flushList()
+      list ??= { kind, items: [], checked: [] }
+      list.items.push(task ? task[2] : item[3])
+      list.checked.push(!!task && task[1] !== ' ')
       continue
     }
     if (list) {

@@ -1,4 +1,5 @@
 import Image from '@tiptap/extension-image'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import { NodeSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
@@ -10,6 +11,7 @@ import { shrinkImage } from '../lib/images'
 import {
   BoldIcon,
   BulletListIcon,
+  ChecklistIcon,
   HeadingIcon,
   ItalicIcon,
   LinkIcon,
@@ -26,7 +28,7 @@ import { tooltip, type IconComponent } from './ui'
 // One editor for mail and notes. It writes HTML. Markdown works as a shortcut while typing:
 // "# ", "## ", "### " make headings, "- " and "1. " lists, "> " a quote, "---" a line,
 // **bold**, *italic*, ~~strike~~, `code` and [text](link). Selecting text shows a small bar
-// to change its style. Pictures can be pasted or dropped in; they are made smaller first. Other
+// to change its style. With `tasks`, "[ ] " or "- [ ] " starts a checklist. Pictures can be pasted or dropped in; they are made smaller first. Other
 // files dropped or pasted in go to `onFiles`, when there is one (mail attachments).
 
 export interface RichValue {
@@ -39,6 +41,8 @@ export interface RichEditorHandle {
   focus: () => void
   clear: () => void
   addImages: (files: ArrayLike<File>) => void
+  /** The line (or lines) being edited become checkboxes, or stop being. */
+  toggleTasks: () => void
 }
 
 export interface RichEditorProps {
@@ -55,6 +59,10 @@ export interface RichEditorProps {
   onEscape?: () => void
   /** Files other than pictures, dropped or pasted in. Without it, they are ignored. */
   onFiles?: (files: File[]) => void
+  /** Checklists. Not for mail: most mail programs drop checkboxes. */
+  tasks?: boolean
+  /** Pictures pasted or dropped in (kept in the text itself). On unless false. */
+  pictures?: boolean
 }
 
 /** "example.com" → https://example.com, "sam@x.com" → mailto:. */
@@ -76,6 +84,27 @@ const MarkdownLink = Extension.create({
           const link = state.schema.marks.link
           if (!link) return null
           state.tr.replaceWith(range.from, range.to, state.schema.text(match[1], [link.create({ href: normalizeHref(match[2]) })])).removeStoredMark(link)
+        },
+      }),
+    ]
+  },
+})
+
+/** "[ ] " at the start of a bullet ("- [ ] " typed in full) makes it a checkbox. */
+const TaskShortcut = Extension.create({
+  name: 'taskShortcut',
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /^\[([ xX]?)\]\s$/,
+        handler: ({ state, range, match, chain }) => {
+          const { $from } = state.selection
+          if ($from.depth < 2 || $from.node(-1).type.name !== 'listItem') return null
+          chain()
+            .deleteRange(range)
+            .toggleTaskList()
+            .updateAttributes('taskItem', { checked: /x/i.test(match[1]) })
+            .run()
         },
       }),
     ]
@@ -127,7 +156,7 @@ const valueOf = (editor: Editor): RichValue => {
 }
 
 export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEditor(
-  { content, label, placeholder = '', autoFocus, className = '', onChange, onSubmit, onEscape, onFiles },
+  { content, label, placeholder = '', autoFocus, className = '', onChange, onSubmit, onEscape, onFiles, tasks = false, pictures = true },
   ref,
 ) {
   const changeRef = useRef(onChange)
@@ -143,7 +172,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     const others = Array.from(files ?? []).filter((file) => !file.type.startsWith('image/'))
     const taken = others.length > 0 && !!filesRef.current
     if (taken) filesRef.current?.(others)
-    return insertImages(view, files, at) || taken
+    return (pictures && insertImages(view, files, at)) || taken
   }
   const [linking, setLinking] = useState(false)
   const linkingRef = useRef(false)
@@ -159,6 +188,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
       Image.configure({ allowBase64: true }),
       Placeholder.configure({ placeholder }),
       MarkdownLink,
+      ...(tasks ? [TaskShortcut, TaskList, TaskItem.configure({ nested: true })] : []),
       Keys.configure({
         submit: () => (submitRef.current ? (submitRef.current(), true) : false),
         link: () => openLinkRef.current(),
@@ -202,6 +232,9 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
         editor.commands.focus()
         insertImages(editor.view, files)
       },
+      toggleTasks: () => {
+        editor.chain().focus().toggleTaskList().run()
+      },
     }),
     [editor],
   )
@@ -218,7 +251,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
     <div className={`rich-editor ${className}`}>
       <EditorContent editor={editor} />
       <BubbleMenu editor={editor} shouldShow={shouldShow} updateDelay={120} options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }} className="format-bar" data-blocks-shortcuts="">
-        {linking ? <LinkField editor={editor} onDone={closeLink} /> : <FormatButtons editor={editor} onLink={() => openLinkRef.current()} />}
+        {linking ? <LinkField editor={editor} onDone={closeLink} /> : <FormatButtons editor={editor} tasks={tasks} onLink={() => openLinkRef.current()} />}
       </BubbleMenu>
     </div>
   )
@@ -240,7 +273,7 @@ function FormatButton({ icon: Icon, label, keys, active, onClick }: { icon: Icon
   )
 }
 
-function FormatButtons({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+function FormatButtons({ editor, tasks, onLink }: { editor: Editor; tasks: boolean; onLink: () => void }) {
   const on = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -254,6 +287,7 @@ function FormatButtons({ editor, onLink }: { editor: Editor; onLink: () => void 
       quote: e.isActive('blockquote'),
       bullets: e.isActive('bulletList'),
       numbers: e.isActive('orderedList'),
+      tasks: e.isActive('taskList'),
       link: e.isActive('link'),
       href: String(e.getAttributes('link').href ?? ''),
     }),
@@ -287,6 +321,7 @@ function FormatButtons({ editor, onLink }: { editor: Editor; onLink: () => void 
       <FormatButton icon={QuoteIcon} label="Quote (> )" active={on.quote} onClick={() => run((c) => c.toggleBlockquote())} />
       <FormatButton icon={BulletListIcon} label="Bulleted list (- )" active={on.bullets} onClick={() => run((c) => c.toggleBulletList())} />
       <FormatButton icon={NumberedListIcon} label="Numbered list (1. )" active={on.numbers} onClick={() => run((c) => c.toggleOrderedList())} />
+      {tasks && <FormatButton icon={ChecklistIcon} label="Checklist ([ ] )" active={on.tasks} onClick={() => run((c) => c.toggleTaskList())} />}
       <span className="format-bar__divider" />
       <FormatButton icon={LinkIcon} label={on.link ? 'Edit link' : 'Add a link'} keys="Mod k" active={on.link} onClick={onLink} />
     </>

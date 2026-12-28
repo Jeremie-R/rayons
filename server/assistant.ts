@@ -3,7 +3,7 @@ import type { TagId } from '../src/lib/types.js'
 import { accountFor, googleClient } from './google.js'
 import { HttpError } from './http.js'
 import { renameProjectLabel } from './mail.js'
-import { htmlTo, markdownToHtml } from './markdown.js'
+import { htmlTo, toEditorHtml } from './markdown.js'
 import { adminClient } from './supabase.js'
 
 // An outside assistant (the person's own AI) reads their projects and notes, and writes them
@@ -127,11 +127,11 @@ const colourOf = (input: Input): TagId | null | undefined => {
   throw new HttpError(400, 'bad_request', `colour is one of ${COLOURS.join(', ')}, or null.`)
 }
 
-/** Markdown (or plain text) in, the editor's HTML out. */
+/** Markdown, plain text or simple HTML in, the editor's HTML out. */
 const richText = (input: Input, name: string, max: number) => {
   const value = text(input, name, max)
   if (value === undefined) return undefined
-  const html = markdownToHtml(value)
+  const html = toEditorHtml(value)
   if (html.length > 20_000) throw new HttpError(400, 'bad_request', `${name} is too long.`)
   return html
 }
@@ -326,6 +326,10 @@ const formatParam = {
   schema: { type: 'string', enum: ['markdown', 'text', 'html'], default: 'markdown' },
 }
 const idParam = (what: string) => ({ name: 'id', in: 'path', required: true, description: `The ${what}'s id.`, schema: { type: 'string', format: 'uuid' } })
+/** Said wherever text is written, as an assistant may read only the part it needs. */
+const WRITE_MARKDOWN =
+  'Write Markdown, not HTML: # headings, **bold**, *italic*, - bullets, 1. numbers, “- [ ] ” and “- [x] ” for checkboxes, > quotes, [links](https://…).'
+
 const colour = { type: ['string', 'null'], enum: [...COLOURS, null], description: 'One of eight colours with no fixed meaning, or null for none.' }
 
 export function openApi(serverUrl: string) {
@@ -336,7 +340,8 @@ export function openApi(serverUrl: string) {
       version: '1.0.0',
       description:
         'Read the projects and notes someone keeps in Rayons, and, if their key allows editing, add and change them. Mail and calendar events are not available here. ' +
-        'Authenticate with "Authorization: Bearer ray_…", a key made in Rayons → Settings → Assistant. Text fields are Markdown when written; when read they are Markdown unless `format` says otherwise.',
+        'Authenticate with "Authorization: Bearer ray_…", a key made in Rayons → Settings → Assistant. Text comes as Markdown unless `format` says otherwise. ' +
+        WRITE_MARKDOWN,
     },
     servers: [{ url: serverUrl }],
     security: [{ rayonsKey: [] }],
@@ -361,7 +366,7 @@ export function openApi(serverUrl: string) {
           parameters: [formatParam],
           requestBody: body({
             type: 'object',
-            properties: { name: { type: 'string', maxLength: 200 }, notes: { type: 'string', description: 'Markdown.' }, colour },
+            properties: { name: { type: 'string', maxLength: 200 }, notes: { type: 'string', description: WRITE_MARKDOWN }, colour },
             required: ['name'],
             additionalProperties: false,
           }),
@@ -381,7 +386,7 @@ export function openApi(serverUrl: string) {
           parameters: [idParam('project'), formatParam],
           requestBody: body({
             type: 'object',
-            properties: { name: { type: 'string', maxLength: 200 }, notes: { type: 'string', description: 'Markdown. Replaces the project’s notes.' } },
+            properties: { name: { type: 'string', maxLength: 200 }, notes: { type: 'string', description: `${WRITE_MARKDOWN} Replaces the project’s notes.` } },
             additionalProperties: false,
           }),
           responses: { ...ok('The project', ref('Project')), ...errors(400, 401, 403, 404) },
@@ -468,7 +473,7 @@ export function openApi(serverUrl: string) {
           type: 'object',
           properties: {
             title: { type: 'string', maxLength: 500 },
-            body: { type: 'string', description: 'Markdown or plain text. Replaces the note’s text.' },
+            body: { type: 'string', description: `${WRITE_MARKDOWN} Replaces the note’s text.` },
             colour: { ...colour, description: 'Ignored when the note is in a coloured project: it takes the project’s.' },
             project_id: { type: ['string', 'null'], format: 'uuid' },
             pinned: { type: 'boolean' },

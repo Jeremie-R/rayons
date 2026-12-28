@@ -31,7 +31,7 @@ export interface DemoData {
   contacts?: Contact[]
 }
 
-export const DEMO_VERSION = 9
+export const DEMO_VERSION = 10
 
 const person = (name: string, email: string): Person => ({ name, email })
 const solgarden = person('Solgården Homes', 'rentals@solgarden.example')
@@ -290,7 +290,7 @@ export function createDemoData(now = new Date()): DemoData {
     updatedAt: created(daysAgo),
   })
   const notes: Note[] = [
-    note('n1', 'Moving day', 'Van booked Saturday 09:00\nAsk Sam to help with the sofa\nKeys back to the old landlord by Monday', 'pink', 'p-house', true, 0),
+    note('n1', 'Moving day', '- [x] Van booked, Saturday 09:00\n- [ ] Ask Sam to help with the sofa\n- [ ] Keys back to the old landlord by Monday', 'pink', 'p-house', true, 0),
     note('n2', 'Wardrobe', 'Bedroom wall: 2.4 m wide, 2.5 m high. Check the IKEA PAX planner.', 'pink', 'p-house', false, 3),
     note('n3', 'Gift ideas for Sofia', 'Ceramics class voucher\nThe book she mentioned: "Braiding Sweetgrass"', 'purple', null, true, 2),
     note('n4', 'Lisbon', 'Pastéis at Manteigaria before 10, queue is short. Tram 28 early morning.', 'blue', 'p-lisbon', false, 6),

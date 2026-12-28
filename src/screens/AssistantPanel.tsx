@@ -12,6 +12,9 @@ import { errorText } from '../mail/actions'
 // projects and notes over api/assistant, described by an OpenAPI document it can import.
 // Editing is a toggle per key, off by default. A new key is shown once; the server keeps a hash.
 
+/** For the assistant's own instructions: some skip the finer points of an API description. */
+const INSTRUCTION = 'When you write projects or notes in Rayons, use Markdown, never HTML: # headings, **bold**, - lists, and - [ ] for checkboxes.'
+
 const specUrl = () => `${isNative ? PUBLIC_ORIGIN : location.origin}/api/assistant/openapi.json`
 
 export function AssistantPanel() {
@@ -113,7 +116,14 @@ export function AssistantPanel() {
           <li>
             For authentication choose a bearer token (or API key, sent as <code>Authorization: Bearer …</code>) and paste the key.
           </li>
+          <li>Add this to its instructions, so lists, bold and checkboxes look right:</li>
         </ol>
+        <div className="assistant-settings__copy">
+          <code>{INSTRUCTION}</code>
+          <Button icon={CopyIcon} onClick={() => void copy(INSTRUCTION, 'Instruction')}>
+            Copy
+          </Button>
+        </div>
       </section>
 
       <section className="panel">

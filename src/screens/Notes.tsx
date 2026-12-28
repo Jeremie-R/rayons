@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import { CheckIcon, NoteIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { EmptyState, ErrorNote, IconButton, Loading, tooltip } from '../components/ui'
 import { keys, useBackend, useQuery } from '../data/store'
+import { htmlToText } from '../lib/html'
 import { useShortcut } from '../lib/shortcuts'
 import { tagLabel } from '../lib/tags'
 import { TAGS, type Note, type NoteDraft, type TagId } from '../lib/types'
@@ -57,7 +58,7 @@ export function NotesScreen() {
       if (colour && note.tag !== colour) return false
       if (!words) return true
       const project = projects?.find((p) => p.id === note.projectId)?.name ?? ''
-      return `${note.title}\n${note.body}\n${project}`.toLowerCase().includes(words)
+      return `${note.title}\n${htmlToText(note.body)}\n${project}`.toLowerCase().includes(words)
     })
   }, [notes, projects, colour, search])
   const pinned = shown.filter((note) => note.pinned)
